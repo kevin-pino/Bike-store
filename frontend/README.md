@@ -23,7 +23,7 @@ Frontend: `http://localhost:5173`
 - `utils`: sesión, formato de precio y rutas de imágenes.
 
 
-Los clientes pueden iniciar sesión para guardar productos en su carrito. El checkout solicita datos ficticios y confirma un pago simulado; no procesa tarjetas ni cuentas reales. La vista “Mis pedidos” muestra las compras de la cuenta activa.
+El carrito se guarda en `sessionStorage` del navegador: no hace consultas a la base de datos al agregar, quitar o cambiar cantidades, sobrevive a recargas y se borra al cerrar la pestaña/sesión. Al confirmar el checkout, la API valida precios y existencias y registra la venta finalizada. El pago es simulado y no procesa tarjetas ni cuentas reales.
 
 El formulario de productos permite cargar una imagen principal y hasta seis imágenes adicionales; la ficha del catálogo las presenta en una galería vertical.
 

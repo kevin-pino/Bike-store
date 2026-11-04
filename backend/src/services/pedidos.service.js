@@ -1,9 +1,8 @@
 const crypto = require('crypto');
 const pool = require('../config/db');
 const AppError = require('../utils/AppError');
-const { obtenerIdCarrito } = require('./carrito.service');
 
-function validarCheckout({ direccion, ciudad, titularCuenta, referenciaCuenta, productoIds } = {}) {
+function validarCheckout({ direccion, ciudad, titularCuenta, referenciaCuenta, productos } = {}) {
     const valores = { direccion, ciudad, titularCuenta, referenciaCuenta };
     for (const [campo, valor] of Object.entries(valores)) {
         if (typeof valor !== 'string' || !valor.trim()) {
@@ -14,37 +13,42 @@ function validarCheckout({ direccion, ciudad, titularCuenta, referenciaCuenta, p
         titularCuenta.trim().length > 100 || referenciaCuenta.trim().length > 40) {
         throw new AppError('Uno de los datos excede la longitud permitida', 400);
     }
-    if (!Array.isArray(productoIds) || !productoIds.length ||
-        productoIds.some((id) => !Number.isSafeInteger(Number(id)) || Number(id) < 1)) {
-        throw new AppError('Selecciona al menos un producto para comprar', 400);
+    if (!Array.isArray(productos) || !productos.length) throw new AppError('Selecciona al menos un producto para comprar', 400);
+    const productosNormalizados = productos.map(({ id_producto, cantidad } = {}) => ({
+        id_producto: Number(id_producto),
+        cantidad: Number(cantidad)
+    }));
+    if (productosNormalizados.some((item) => !Number.isSafeInteger(item.id_producto) || item.id_producto < 1 ||
+        !Number.isSafeInteger(item.cantidad) || item.cantidad < 1)) {
+        throw new AppError('Uno o más productos o cantidades no son válidos', 400);
     }
-    const idsUnicos = [...new Set(productoIds.map(Number))];
-    if (idsUnicos.length !== productoIds.length) throw new AppError('La selección contiene productos repetidos', 400);
-    return idsUnicos;
+    const ids = productosNormalizados.map((item) => item.id_producto);
+    if (new Set(ids).size !== ids.length) throw new AppError('La selección contiene productos repetidos', 400);
+    return productosNormalizados;
 }
 
 async function finalizarCompra(idUsuario, datos) {
-    const productoIds = validarCheckout(datos);
+    const productosSolicitados = validarCheckout(datos);
     const connection = await pool.getConnection();
     try {
         await connection.beginTransaction();
-        const idCarrito = await obtenerIdCarrito(connection, idUsuario);
-        const placeholders = productoIds.map(() => '?').join(', ');
+        const placeholders = productosSolicitados.map(() => '?').join(', ');
         const [items] = await connection.execute(
-            `SELECT p.id_producto, p.nombre, p.precio, p.stock, p.activo, cd.cantidad
-             FROM carrito_detalles cd
-             JOIN productos p ON p.id_producto = cd.id_producto
-             WHERE cd.id_carrito = ? AND p.id_producto IN (${placeholders})
+            `SELECT id_producto, nombre, precio, stock, activo
+             FROM productos
+             WHERE id_producto IN (${placeholders})
              FOR UPDATE`,
-            [idCarrito, ...productoIds]
+            productosSolicitados.map((item) => item.id_producto)
         );
-        if (!items.length) throw new AppError('No hay productos seleccionados en tu carrito', 400);
-        if (items.length !== productoIds.length) {
-            throw new AppError('Uno o más productos seleccionados ya no están en tu carrito', 409);
+        if (!items.length) throw new AppError('No se recibieron productos válidos para la compra', 400);
+        if (items.length !== productosSolicitados.length) {
+            throw new AppError('Uno o más productos ya no están disponibles en el catálogo', 409);
         }
 
+        const cantidadPorId = new Map(productosSolicitados.map((item) => [item.id_producto, item.cantidad]));
         let totalCentavos = 0;
-        const lineas = items.map((item) => {
+        const lineas = items.map((producto) => {
+            const item = { ...producto, cantidad: cantidadPorId.get(producto.id_producto) };
             if (!item.activo) throw new AppError(`El producto ${item.nombre} ya no está disponible`, 409);
             if (item.cantidad > item.stock) throw new AppError(`No hay existencias suficientes de ${item.nombre}`, 409);
             const precioCentavos = Math.round(Number(item.precio) * 100);
@@ -55,18 +59,18 @@ async function finalizarCompra(idUsuario, datos) {
 
         const numeroPedido = `BS-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         const total = (totalCentavos / 100).toFixed(2);
-        const [pedido] = await connection.execute(
-            `INSERT INTO pedidos (numero_pedido, id_usuario, estado, total, direccion_envio, ciudad, metodo_pago)
+        const [venta] = await connection.execute(
+            `INSERT INTO ventas (numero_venta, id_usuario, estado, total, direccion_envio, ciudad, metodo_pago)
              VALUES (?, ?, 'pagado_simulado', ?, ?, ?, 'PAGO_SIMULADO')`,
             [numeroPedido, idUsuario, total, datos.direccion.trim(), datos.ciudad.trim()]
         );
 
         for (const item of lineas) {
             await connection.execute(
-                `INSERT INTO detalles_pedido
-                    (id_pedido, id_producto, nombre_producto, precio_unitario, cantidad, subtotal)
+                `INSERT INTO detalles_venta
+                    (id_venta, id_producto, nombre_producto, precio_unitario, cantidad, subtotal)
                  VALUES (?, ?, ?, ?, ?, ?)`,
-                [pedido.insertId, item.id_producto, item.nombre, (item.precioCentavos / 100).toFixed(2), item.cantidad, (item.subtotalCentavos / 100).toFixed(2)]
+                [venta.insertId, item.id_producto, item.nombre, (item.precioCentavos / 100).toFixed(2), item.cantidad, (item.subtotalCentavos / 100).toFixed(2)]
             );
             const [result] = await connection.execute(
                 'UPDATE productos SET stock = stock - ? WHERE id_producto = ? AND activo = 1 AND stock >= ?',
@@ -75,13 +79,10 @@ async function finalizarCompra(idUsuario, datos) {
             if (!result.affectedRows) throw new AppError(`No hay existencias suficientes de ${item.nombre}`, 409);
         }
 
-        await connection.execute(
-            `DELETE FROM carrito_detalles WHERE id_carrito = ? AND id_producto IN (${placeholders})`,
-            [idCarrito, ...productoIds]
-        );
         await connection.commit();
         return {
-            numeroPedido,
+            id_venta: venta.insertId,
+            numeroPedido: numeroPedido,
             estado: 'pagado_simulado',
             total,
             mensaje: 'Pago simulado procesado correctamente',
@@ -103,14 +104,14 @@ async function finalizarCompra(idUsuario, datos) {
 
 async function getMisPedidos(idUsuario) {
     const [rows] = await pool.execute(
-        `SELECT pe.id_pedido, pe.numero_pedido, pe.estado, pe.total,
-                pe.direccion_envio, pe.ciudad, pe.created_at,
-                dp.id_detalle, dp.id_producto, dp.nombre_producto,
-                dp.precio_unitario, dp.cantidad, dp.subtotal
-         FROM pedidos pe
-         LEFT JOIN detalles_pedido dp ON dp.id_pedido = pe.id_pedido
-         WHERE pe.id_usuario = ?
-         ORDER BY pe.created_at DESC, dp.id_detalle ASC`,
+        `SELECT ve.id_venta AS id_pedido, ve.numero_venta AS numero_pedido, ve.estado, ve.total,
+                ve.direccion_envio, ve.ciudad, ve.created_at,
+                dv.id_detalle, dv.id_producto, dv.nombre_producto,
+                dv.precio_unitario, dv.cantidad, dv.subtotal
+         FROM ventas ve
+         LEFT JOIN detalles_venta dv ON dv.id_venta = ve.id_venta
+         WHERE ve.id_usuario = ?
+         ORDER BY ve.created_at DESC, dv.id_detalle ASC`,
         [idUsuario]
     );
 

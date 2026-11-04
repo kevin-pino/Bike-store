@@ -1,4 +1,4 @@
--- Esquema inicial de BikeStore. Es seguro volver a ejecutarlo: no elimina tablas ni datos.
+-- Esquema y migración de BikeStore. Migra el historial de ventas y elimina tablas transitorias/antiguas indicadas abajo.
 CREATE DATABASE IF NOT EXISTS bikestore
 CHARACTER SET utf8mb4
 COLLATE utf8mb4_unicode_ci;
@@ -43,29 +43,9 @@ CREATE TABLE IF NOT EXISTS producto_imagenes (
 );
 
 
-CREATE TABLE IF NOT EXISTS carritos (
-    id_carrito INT AUTO_INCREMENT PRIMARY KEY,
-    id_usuario INT NOT NULL UNIQUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_carritos_usuario FOREIGN KEY (id_usuario)
-        REFERENCES usuarios(id_usuario) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS carrito_detalles (
-    id_carrito INT NOT NULL,
-    id_producto INT NOT NULL,
-    cantidad INT UNSIGNED NOT NULL,
-    PRIMARY KEY (id_carrito, id_producto),
-    CONSTRAINT fk_carrito_detalles_carrito FOREIGN KEY (id_carrito)
-        REFERENCES carritos(id_carrito) ON DELETE CASCADE,
-    CONSTRAINT fk_carrito_detalles_producto FOREIGN KEY (id_producto)
-        REFERENCES productos(id_producto) ON DELETE RESTRICT
-);
-
-CREATE TABLE IF NOT EXISTS pedidos (
-    id_pedido INT AUTO_INCREMENT PRIMARY KEY,
-    numero_pedido VARCHAR(40) NOT NULL UNIQUE,
+CREATE TABLE IF NOT EXISTS ventas (
+    id_venta INT AUTO_INCREMENT PRIMARY KEY,
+    numero_venta VARCHAR(40) NOT NULL UNIQUE,
     id_usuario INT NOT NULL,
     estado ENUM('pagado_simulado', 'cancelado') NOT NULL DEFAULT 'pagado_simulado',
     total DECIMAL(12, 2) NOT NULL,
@@ -73,24 +53,54 @@ CREATE TABLE IF NOT EXISTS pedidos (
     ciudad VARCHAR(100) NOT NULL,
     metodo_pago VARCHAR(40) NOT NULL DEFAULT 'PAGO_SIMULADO',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_pedidos_usuario_fecha (id_usuario, created_at),
-    CONSTRAINT fk_pedidos_usuario FOREIGN KEY (id_usuario)
+    INDEX idx_ventas_usuario_fecha (id_usuario, created_at),
+    CONSTRAINT fk_ventas_usuario FOREIGN KEY (id_usuario)
         REFERENCES usuarios(id_usuario) ON DELETE RESTRICT
 );
 
-CREATE TABLE IF NOT EXISTS detalles_pedido (
+CREATE TABLE IF NOT EXISTS detalles_venta (
     id_detalle INT AUTO_INCREMENT PRIMARY KEY,
-    id_pedido INT NOT NULL,
+    id_venta INT NOT NULL,
     id_producto INT NOT NULL,
     nombre_producto VARCHAR(150) NOT NULL,
     precio_unitario DECIMAL(12, 2) NOT NULL,
     cantidad INT UNSIGNED NOT NULL,
     subtotal DECIMAL(12, 2) NOT NULL,
-    CONSTRAINT fk_detalles_pedido_pedido FOREIGN KEY (id_pedido)
-        REFERENCES pedidos(id_pedido) ON DELETE CASCADE,
-    CONSTRAINT fk_detalles_pedido_producto FOREIGN KEY (id_producto)
+    CONSTRAINT fk_detalles_venta_venta FOREIGN KEY (id_venta)
+        REFERENCES ventas(id_venta) ON DELETE CASCADE,
+    CONSTRAINT fk_detalles_venta_producto FOREIGN KEY (id_producto)
         REFERENCES productos(id_producto) ON DELETE RESTRICT
 );
+
+-- Migra las compras históricas al nuevo nombre y formato antes de retirar las tablas anteriores.
+SET @bikestore_migrate_legacy_sales = (
+    SELECT IF(COUNT(*) = 0,
+        'SELECT 1',
+        'INSERT IGNORE INTO ventas (id_venta, numero_venta, id_usuario, estado, total, direccion_envio, ciudad, metodo_pago, created_at) SELECT id_pedido, numero_pedido, id_usuario, estado, total, direccion_envio, ciudad, metodo_pago, created_at FROM pedidos')
+    FROM INFORMATION_SCHEMA.TABLES
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pedidos'
+);
+PREPARE bikestore_stmt FROM @bikestore_migrate_legacy_sales;
+EXECUTE bikestore_stmt;
+DEALLOCATE PREPARE bikestore_stmt;
+
+SET @bikestore_migrate_legacy_sale_details = (
+    SELECT IF(COUNT(*) = 0,
+        'SELECT 1',
+        'INSERT IGNORE INTO detalles_venta (id_detalle, id_venta, id_producto, nombre_producto, precio_unitario, cantidad, subtotal) SELECT dp.id_detalle, dp.id_pedido, dp.id_producto, dp.nombre_producto, dp.precio_unitario, dp.cantidad, dp.subtotal FROM detalles_pedido dp JOIN ventas ve ON ve.id_venta = dp.id_pedido')
+    FROM INFORMATION_SCHEMA.TABLES
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'detalles_pedido'
+);
+PREPARE bikestore_stmt FROM @bikestore_migrate_legacy_sale_details;
+EXECUTE bikestore_stmt;
+DEALLOCATE PREPARE bikestore_stmt;
+
+DROP TABLE IF EXISTS detalles_pedido;
+DROP TABLE IF EXISTS pedidos;
+
+-- El carrito solo vive en sessionStorage; estas tablas antiguas contenían datos transitorios.
+DROP TABLE IF EXISTS carrito_detalles;
+DROP TABLE IF EXISTS carritos;
 
 
 -- Migración idempotente para bases existentes creadas antes del control de cuentas activas.

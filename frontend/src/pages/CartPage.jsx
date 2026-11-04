@@ -2,53 +2,50 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import Navbar from '../components/Navbar';
-import { actualizarCantidadCarrito, finalizarCompra, getCarrito, quitarDelCarrito } from '../services/carrito.service';
+import { actualizarCantidadCarrito, finalizarCompra, getCarrito, quitarDelCarrito, quitarProductosComprados } from '../services/carrito.service';
+import { useAuth } from '../hooks/useAuth';
 import { formatoPrecio, urlImagen } from '../utils/format';
 
 const datosVacios = { direccion: '', ciudad: '', titularCuenta: '', referenciaCuenta: '' };
 
 export default function CartPage() {
-    const [carrito, setCarrito] = useState({ items: [], total: '0.00' });
+    const { user } = useAuth();
+    const [carrito, setCarrito] = useState(() => getCarrito(user?.id_usuario));
     const [datos, setDatos] = useState(datosVacios);
     const [pedido, setPedido] = useState(null);
     const [productosComprados, setProductosComprados] = useState([]);
     const [productosSeleccionados, setProductosSeleccionados] = useState(null);
     const [checkoutStep, setCheckoutStep] = useState(false);
     const [error, setError] = useState('');
-    const [cargando, setCargando] = useState(true);
     const [procesando, setProcesando] = useState(false);
 
-    const load = useCallback(async () => {
+    const load = useCallback(() => {
+        const result = getCarrito(user?.id_usuario);
+        setCarrito(result);
+        setProductosSeleccionados((actuales) => actuales === null
+            ? result.items.map((item) => item.id_producto)
+            : actuales.filter((id) => result.items.some((item) => item.id_producto === id)));
+    }, [user?.id_usuario]);
+
+    useEffect(() => {
+        setProductosSeleccionados(null);
+        load();
+    }, [load]);
+
+    function changeQuantity(item, cantidad) {
         try {
             setError('');
-            const result = await getCarrito();
-            setCarrito(result.data);
-            setProductosSeleccionados((actuales) => actuales === null
-                ? result.data.items.map((item) => item.id_producto)
-                : actuales.filter((id) => result.data.items.some((item) => item.id_producto === id)));
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setCargando(false);
-        }
-    }, []);
-
-    useEffect(() => { load(); }, [load]);
-
-    async function changeQuantity(item, cantidad) {
-        try {
-            setError('');
-            if (cantidad < 1) await quitarDelCarrito(item.id_producto);
-            else await actualizarCantidadCarrito(item.id_producto, cantidad);
-            await load();
+            if (cantidad < 1) quitarDelCarrito(user?.id_usuario, item.id_producto);
+            else actualizarCantidadCarrito(user?.id_usuario, item.id_producto, cantidad);
+            load();
         } catch (err) { setError(err.message); }
     }
 
-    async function removeItem(idProducto) {
+    function removeItem(idProducto) {
         try {
             setError('');
-            await quitarDelCarrito(idProducto);
-            await load();
+            quitarDelCarrito(user?.id_usuario, idProducto);
+            load();
         } catch (err) { setError(err.message); }
     }
 
@@ -76,12 +73,16 @@ export default function CartPage() {
         setError('');
         setProcesando(true);
         try {
-            const result = await finalizarCompra({ ...datos, productoIds: itemsSeleccionados.map((item) => item.id_producto) });
+            const result = await finalizarCompra({
+                ...datos,
+                productos: itemsSeleccionados.map((item) => ({ id_producto: item.id_producto, cantidad: item.cantidad }))
+            });
             setPedido(result.data);
             setProductosComprados(result.data.productos || itemsSeleccionados);
             setCheckoutStep(false);
             setDatos(datosVacios);
-            await load();
+            quitarProductosComprados(user?.id_usuario, itemsSeleccionados.map((item) => item.id_producto));
+            load();
         } catch (err) {
             setError(err.message);
         } finally {
@@ -108,7 +109,7 @@ export default function CartPage() {
                         <button onClick={() => setPedido(null)}>Continuar comprando</button>
                     </section>
                 )}
-                {cargando ? <p>Cargando carrito...</p> : carrito.items.length === 0 ? (
+                {carrito.items.length === 0 ? (
                     <section className="card empty-state"><p>Tu carrito está vacío.</p><Link to="/catalogo">Volver al catálogo</Link></section>
                 ) : (
                     <>

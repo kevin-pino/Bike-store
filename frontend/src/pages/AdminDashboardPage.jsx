@@ -45,7 +45,7 @@ export default function AdminDashboardPage() {
 
     const metricas = useMemo(() => informe ? [
         ['Ventas totales', formatoPrecio(informe.totalVentas)],
-        ['Cantidad de pedidos', informe.cantidadPedidos],
+        ['Cantidad de ventas', informe.cantidadVentas],
         ['Clientes activos', informe.clientesActivos]
     ] : [], [informe]);
 

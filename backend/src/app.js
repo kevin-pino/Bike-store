@@ -4,7 +4,6 @@ const cors = require('cors');
 
 const authRoutes = require('./routes/auth.routes');
 const productosRoutes = require('./routes/equipos.routes');
-const carritoRoutes = require('./routes/carrito.routes');
 const pedidosRoutes = require('./routes/pedidos.routes');
 const usuariosRoutes = require('./routes/usuarios.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
@@ -22,7 +21,6 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/productos', productosRoutes);
-app.use('/api/carrito', carritoRoutes);
 app.use('/api/pedidos', pedidosRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/dashboard', dashboardRoutes);

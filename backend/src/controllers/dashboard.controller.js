@@ -17,7 +17,7 @@ async function exportCsv(req, res, next) {
         const rows = [
             ['Tipo', 'Indicador o producto', 'Valor', 'Unidades'],
             ['Métrica', 'Ventas totales', report.totalVentas, ''],
-            ['Métrica', 'Cantidad de pedidos', report.cantidadPedidos, ''],
+            ['Métrica', 'Cantidad de ventas', report.cantidadVentas, ''],
             ['Métrica', 'Clientes activos', report.clientesActivos, ''],
             ...report.productosMasVendidos.map((item) => ['Producto más vendido', item.nombre_producto, item.ventas, item.unidadesVendidas])
         ];

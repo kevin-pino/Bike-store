@@ -47,7 +47,7 @@ export default function ProductCatalogPage() {
         try {
             setError('');
             setAviso('');
-            await agregarAlCarrito(producto.id_producto, 1);
+            agregarAlCarrito(user?.id_usuario, producto, 1);
             setAviso(`${producto.nombre} se agregó al carrito.`);
             return true;
         } catch (err) { setError(err.message); }

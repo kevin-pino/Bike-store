@@ -4,7 +4,7 @@ API didáctica de BikeStore construida con Express y MySQL. Conserva la autentic
 
 ## Preparar la base de datos
 
-Ejecuta `../SQL/bikestore.sql` en MySQL. Este esquema crea la base de datos `bikestore` y las tablas que necesita la aplicación sin borrar tablas ni datos existentes. Si ya usabas BikeStore, vuelve a ejecutar el archivo para crear la tabla de imágenes adicionales de producto.
+Ejecuta `../SQL/bikestore.sql` en MySQL. Este esquema crea la base de datos `bikestore` y las tablas que necesita la aplicación. La migración copia el historial de `pedidos` y `detalles_pedido` a `ventas` y `detalles_venta`, y luego retira las tablas anteriores. También elimina `carritos` y `carrito_detalles`, porque el carrito ahora vive en el navegador. Si ya usabas BikeStore, vuelve a ejecutar el archivo para aplicar estos cambios y crear las tablas que falten.
 
 ## Variables de entorno
 
@@ -41,15 +41,11 @@ Las imágenes aceptadas son JPG, PNG o WebP, con un tamaño máximo de 2 MB cada
 
 ## Carrito y compra simulada
 
-El carrito se guarda en MySQL por cliente, por lo que puede recuperarse al volver a iniciar sesión. El checkout crea un pedido, conserva sus detalles históricos, descuenta existencias dentro de una transacción y devuelve un número único de confirmación.
+El carrito se conserva en `sessionStorage` por cuenta dentro de la pestaña del navegador; sobrevive a recargas y se elimina al cerrar la pestaña/sesión. Agregar, cambiar cantidades o quitar productos no consulta la base de datos. Al confirmar el checkout, el servidor vuelve a consultar precios y existencias, registra la venta y sus detalles, y descuenta el inventario dentro de una transacción.
 
 Solo clientes autenticados:
-- `GET /api/carrito`
-- `POST /api/carrito/items`
-- `PATCH /api/carrito/items/:idProducto`
-- `DELETE /api/carrito/items/:idProducto`
 - `POST /api/pedidos/checkout`
-- `GET /api/pedidos` para consultar el historial propio con sus detalles.
+- `GET /api/pedidos` para consultar las ventas propias con sus detalles.
 
 Los campos de cuenta del checkout son de demostración y no se almacenan. No se conecta ninguna pasarela de pago real.
 
