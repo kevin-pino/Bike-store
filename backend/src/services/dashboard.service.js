@@ -22,27 +22,30 @@ function buildFilters({ desde, hasta, categoria }) {
     const values = [];
     if (start) { conditions.push('ve.created_at >= ?'); values.push(`${start} 00:00:00`); }
     if (end) { conditions.push('ve.created_at < DATE_ADD(?, INTERVAL 1 DAY)'); values.push(`${end} 00:00:00`); }
-    if (category) { conditions.push('pr.categoria = ?'); values.push(category); }
+    if (category) { conditions.push('ca.nombre = ?'); values.push(category); }
     return { where: conditions.join(' AND '), values };
 }
 
 async function getDashboard(filters = {}) {
     const { where, values } = buildFilters(filters);
     const [metricRows] = await pool.execute(
-        `SELECT COALESCE(SUM(dv.subtotal), 0) AS totalVentas,
+        `SELECT COALESCE(SUM(dv.precio_unitario * dv.cantidad), 0) AS totalVentas,
                 COUNT(DISTINCT ve.id_venta) AS cantidadVentas
          FROM ventas ve
          JOIN detalles_venta dv ON dv.id_venta = ve.id_venta
          JOIN productos pr ON pr.id_producto = dv.id_producto
+         JOIN categorias ca ON ca.id_categoria = pr.id_categoria
          WHERE ${where}`,
         values
     );
     const [topProducts] = await pool.execute(
         `SELECT dv.id_producto, dv.nombre_producto,
-                SUM(dv.cantidad) AS unidadesVendidas, SUM(dv.subtotal) AS ventas
+                SUM(dv.cantidad) AS unidadesVendidas,
+                SUM(dv.precio_unitario * dv.cantidad) AS ventas
          FROM detalles_venta dv
          JOIN ventas ve ON ve.id_venta = dv.id_venta
          JOIN productos pr ON pr.id_producto = dv.id_producto
+         JOIN categorias ca ON ca.id_categoria = pr.id_categoria
          WHERE ${where}
          GROUP BY dv.id_producto, dv.nombre_producto
          ORDER BY unidadesVendidas DESC, ventas DESC

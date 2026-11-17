@@ -68,9 +68,9 @@ async function finalizarCompra(idUsuario, datos) {
         for (const item of lineas) {
             await connection.execute(
                 `INSERT INTO detalles_venta
-                    (id_venta, id_producto, nombre_producto, precio_unitario, cantidad, subtotal)
-                 VALUES (?, ?, ?, ?, ?, ?)`,
-                [venta.insertId, item.id_producto, item.nombre, (item.precioCentavos / 100).toFixed(2), item.cantidad, (item.subtotalCentavos / 100).toFixed(2)]
+                    (id_venta, id_producto, nombre_producto, precio_unitario, cantidad)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [venta.insertId, item.id_producto, item.nombre, (item.precioCentavos / 100).toFixed(2), item.cantidad]
             );
             const [result] = await connection.execute(
                 'UPDATE productos SET stock = stock - ? WHERE id_producto = ? AND activo = 1 AND stock >= ?',
@@ -107,7 +107,8 @@ async function getMisPedidos(idUsuario) {
         `SELECT ve.id_venta AS id_pedido, ve.numero_venta AS numero_pedido, ve.estado, ve.total,
                 ve.direccion_envio, ve.ciudad, ve.created_at,
                 dv.id_detalle, dv.id_producto, dv.nombre_producto,
-                dv.precio_unitario, dv.cantidad, dv.subtotal
+                dv.precio_unitario, dv.cantidad,
+                (dv.precio_unitario * dv.cantidad) AS subtotal
          FROM ventas ve
          LEFT JOIN detalles_venta dv ON dv.id_venta = ve.id_venta
          WHERE ve.id_usuario = ?

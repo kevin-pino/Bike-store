@@ -4,7 +4,9 @@ API didáctica de BikeStore construida con Express y MySQL. Conserva la autentic
 
 ## Preparar la base de datos
 
-Ejecuta `../SQL/bikestore.sql` en MySQL. Este esquema crea la base de datos `bikestore` y las tablas que necesita la aplicación. La migración copia el historial de `pedidos` y `detalles_pedido` a `ventas` y `detalles_venta`, y luego retira las tablas anteriores. También elimina `carritos` y `carrito_detalles`, porque el carrito ahora vive en el navegador. Si ya usabas BikeStore, vuelve a ejecutar el archivo para aplicar estos cambios y crear las tablas que falten.
+Ejecuta `../SQL/bikestore.sql` en MySQL tanto para una instalación nueva como para migrar una base existente. Si ya hay datos, crea primero una copia de seguridad. El script mueve categorías y marcas a catálogos, traslada la imagen principal a la galería y elimina la columna derivada de subtotal. Conserva productos, imágenes y ventas; también migra el historial antiguo de pedidos cuando aún está presente.
+
+El esquema aplica 1FN, 2FN y 3FN a los datos del catálogo: cada producto referencia una categoría y una marca por ID; las imágenes se guardan en una relación 1:N y el backend mantiene una sola imagen principal por producto dentro de una transacción. El modelo sigue como atributo del producto porque no hay una dependencia funcional independiente definida para un catálogo de modelos. El nombre y el precio unitario de cada detalle de venta son instantáneas históricas. El subtotal de línea se calcula como precio por cantidad; el total de la venta se conserva como el importe financiero registrado al cerrar la compra.
 
 ## Variables de entorno
 
