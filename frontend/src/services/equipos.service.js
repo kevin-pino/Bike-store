@@ -2,7 +2,7 @@ import { api } from './api';
 
 function toFormData(data) {
     const formData = new FormData();
-    for (const field of ['nombre', 'descripcion', 'categoria', 'marca', 'modelo', 'precio', 'stock']) {
+    for (const field of ['nombre', 'descripcion', 'categoria', 'marca', 'modelo', 'tipo_accesorio', 'precio', 'stock']) {
         formData.append(field, data[field] ?? '');
     }
     if (data.imagenFile) formData.append('imagen', data.imagenFile);

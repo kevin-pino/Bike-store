@@ -19,10 +19,77 @@ CREATE TABLE IF NOT EXISTS usuarios (
 CREATE TABLE IF NOT EXISTS categorias (
     id_categoria INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL UNIQUE,
+    descripcion VARCHAR(255) NULL,
     activo TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_categorias_activo CHECK (activo IN (0, 1))
 ) ENGINE=InnoDB;
+
+SET @bikestore_category_description = (
+    SELECT IF(COUNT(*) = 0, 'ALTER TABLE categorias ADD COLUMN descripcion VARCHAR(255) NULL AFTER nombre', 'SELECT 1')
+    FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'categorias' AND COLUMN_NAME = 'descripcion'
+);
+PREPARE bikestore_stmt FROM @bikestore_category_description;
+EXECUTE bikestore_stmt;
+DEALLOCATE PREPARE bikestore_stmt;
+
+CREATE TABLE IF NOT EXISTS banners (
+    id_banner INT AUTO_INCREMENT PRIMARY KEY,
+    tipo ENUM('inicio', 'categoria') NOT NULL DEFAULT 'inicio',
+    id_categoria INT NULL,
+    titulo VARCHAR(150) NOT NULL,
+    subtitulo VARCHAR(255) NULL,
+    archivo VARCHAR(255) NULL,
+    orden SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    activo TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_banners_tipo_activo_orden (tipo, activo, orden),
+    UNIQUE KEY uq_banner_categoria (tipo, id_categoria),
+    CONSTRAINT fk_banners_categoria FOREIGN KEY (id_categoria) REFERENCES categorias(id_categoria) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO categorias (nombre, descripcion) VALUES
+('Montaña', 'Bicicletas para senderos y terrenos exigentes'),
+('Ruta', 'Bicicletas para velocidad y largas distancias'),
+('Gravel', 'Versatilidad entre carretera y caminos destapados'),
+('BMX', 'Bicicletas para trucos, pista y estilo urbano'),
+('Urbanas', 'Movilidad cómoda para el día a día'),
+('Eléctricas', 'Asistencia eléctrica para llegar más lejos'),
+('Accesorios', 'Equipamiento, repuestos y seguridad');
+
+-- Diapositivas iniciales administrables desde el panel de contenido.
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'inicio', NULL, 'Pedalea más allá', 'Descubre nuevas rutas y encuentra tu próxima bicicleta.', 'inicio-pedalea-mas-alla.png', 1
+WHERE NOT EXISTS (SELECT 1 FROM banners WHERE tipo = 'inicio' AND titulo = 'Pedalea más allá');
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'inicio', NULL, 'Explora nuevos caminos', 'Encuentra el equipo para tu siguiente aventura.', 'inicio-explora-caminos.png', 2
+WHERE NOT EXISTS (SELECT 1 FROM banners WHERE tipo = 'inicio' AND titulo = 'Explora nuevos caminos');
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'inicio', NULL, 'Cada ruta empieza contigo', 'Prepárate para llegar más lejos.', 'inicio-cada-ruta.png', 3
+WHERE NOT EXISTS (SELECT 1 FROM banners WHERE tipo = 'inicio' AND titulo = 'Cada ruta empieza contigo');
+
+-- Banners predeterminados de categoría, visibles y editables desde el panel.
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'categoria', c.id_categoria, 'Rendimiento en cada kilómetro', 'Descubre nuestra selección de montaña.', 'categoria-montana.jpg', 0
+FROM categorias c WHERE c.nombre = 'Montaña' AND NOT EXISTS (SELECT 1 FROM banners b WHERE b.tipo = 'categoria' AND b.id_categoria = c.id_categoria);
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'categoria', c.id_categoria, 'Rendimiento en cada kilómetro', 'Descubre nuestra selección de ruta.', 'categoria-ruta.jpg', 0
+FROM categorias c WHERE c.nombre = 'Ruta' AND NOT EXISTS (SELECT 1 FROM banners b WHERE b.tipo = 'categoria' AND b.id_categoria = c.id_categoria);
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'categoria', c.id_categoria, 'Rendimiento en cada kilómetro', 'Descubre nuestra selección de gravel.', 'categoria-gravel.jpg', 0
+FROM categorias c WHERE c.nombre = 'Gravel' AND NOT EXISTS (SELECT 1 FROM banners b WHERE b.tipo = 'categoria' AND b.id_categoria = c.id_categoria);
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'categoria', c.id_categoria, 'Rendimiento en cada kilómetro', 'Descubre nuestra selección de bmx.', 'categoria-bmx.jpg', 0
+FROM categorias c WHERE c.nombre = 'BMX' AND NOT EXISTS (SELECT 1 FROM banners b WHERE b.tipo = 'categoria' AND b.id_categoria = c.id_categoria);
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'categoria', c.id_categoria, 'Rendimiento en cada kilómetro', 'Descubre nuestra selección de urbanas.', 'categoria-urbanas.jpg', 0
+FROM categorias c WHERE c.nombre = 'Urbanas' AND NOT EXISTS (SELECT 1 FROM banners b WHERE b.tipo = 'categoria' AND b.id_categoria = c.id_categoria);
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'categoria', c.id_categoria, 'Rendimiento en cada kilómetro', 'Descubre nuestra selección de eléctricas.', 'categoria-electricas.jpg', 0
+FROM categorias c WHERE c.nombre = 'Eléctricas' AND NOT EXISTS (SELECT 1 FROM banners b WHERE b.tipo = 'categoria' AND b.id_categoria = c.id_categoria);
+INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden)
+SELECT 'categoria', c.id_categoria, 'Equípate para rodar', 'Descubre nuestra selección de accesorios.', 'categoria-accesorios.jpg', 0
+FROM categorias c WHERE c.nombre = 'Accesorios' AND NOT EXISTS (SELECT 1 FROM banners b WHERE b.tipo = 'categoria' AND b.id_categoria = c.id_categoria);
 
 CREATE TABLE IF NOT EXISTS marcas (
     id_marca INT AUTO_INCREMENT PRIMARY KEY,
@@ -39,6 +106,7 @@ CREATE TABLE IF NOT EXISTS productos (
     id_categoria INT NOT NULL,
     id_marca INT NULL,
     modelo VARCHAR(100) NULL,
+    tipo_accesorio VARCHAR(100) NULL,
     precio DECIMAL(12, 2) NOT NULL,
     stock INT UNSIGNED NOT NULL DEFAULT 0,
     activo TINYINT(1) NOT NULL DEFAULT 1,
@@ -55,6 +123,14 @@ CREATE TABLE IF NOT EXISTS productos (
         REFERENCES marcas(id_marca) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
+SET @bikestore_tipo_accesorio = (
+    SELECT IF(COUNT(*) = 0, 'ALTER TABLE productos ADD COLUMN tipo_accesorio VARCHAR(100) NULL AFTER modelo', 'SELECT 1')
+    FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'productos' AND COLUMN_NAME = 'tipo_accesorio'
+);
+PREPARE bikestore_stmt FROM @bikestore_tipo_accesorio;
+EXECUTE bikestore_stmt;
+DEALLOCATE PREPARE bikestore_stmt;
+
 -- Todas las imágenes, incluida la principal, se almacenan en una sola relación.
 CREATE TABLE IF NOT EXISTS producto_imagenes (
     id_imagen INT AUTO_INCREMENT PRIMARY KEY,
@@ -68,6 +144,15 @@ CREATE TABLE IF NOT EXISTS producto_imagenes (
     CONSTRAINT chk_producto_imagen_principal CHECK (es_principal IN (0, 1)),
     CONSTRAINT fk_producto_imagenes_producto FOREIGN KEY (id_producto)
         REFERENCES productos(id_producto) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS favoritos (
+    id_usuario INT NOT NULL,
+    id_producto INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_usuario, id_producto),
+    CONSTRAINT fk_favoritos_usuario FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE,
+    CONSTRAINT fk_favoritos_producto FOREIGN KEY (id_producto) REFERENCES productos(id_producto) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS ventas (

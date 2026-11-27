@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react';
+import { ImagePlus, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
+import Navbar from '../components/Navbar';
+import { crearCategoria, editarCategoria, eliminarBanner, eliminarCategoria, getBannersAdmin, getCategorias, guardarBanner } from '../services/store.service';
+import { API_URL } from '../config/env';
+
+const blankBanner = { tipo: 'inicio', id_categoria: '', titulo: '', subtitulo: '', orden: 0, imagen: null, eliminar_imagen: false };
+export default function StoreAdminPage() {
+    const [categories, setCategories] = useState([]); const [banners, setBanners] = useState([]);
+    const [banner, setBanner] = useState(blankBanner); const [editingBanner, setEditingBanner] = useState(null); const [categoryName, setCategoryName] = useState(''); const [categoryDescription, setCategoryDescription] = useState(''); const [editingCategory, setEditingCategory] = useState(null);
+    const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
+    const [activeSection, setActiveSection] = useState('inicio');
+    const [imagePreview, setImagePreview] = useState('');
+    const bannerFormRef = useRef(null); const categoryFormRef = useRef(null);
+    async function load() { const [c, b] = await Promise.all([getCategorias(), getBannersAdmin()]); setCategories(c.data || []); setBanners(b.data || []); }
+    useEffect(() => { load().catch((e) => setError(e.message)); }, []);
+    useEffect(() => {
+        if (!banner.imagen) { setImagePreview(''); return undefined; }
+        const url = URL.createObjectURL(banner.imagen); setImagePreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [banner.imagen]);
+    async function saveCategory(event) { event.preventDefault(); setError(''); setMessage(''); try { if (editingCategory) await editarCategoria(editingCategory, { nombre: categoryName, descripcion: categoryDescription }); else await crearCategoria({ nombre: categoryName, descripcion: categoryDescription }); setCategoryName(''); setCategoryDescription(''); setEditingCategory(null); await load(); setMessage(editingCategory ? 'Categoría actualizada.' : 'Categoría creada.'); } catch (e) { setError(e.message); } }
+    async function saveBanner(event) { event.preventDefault(); setSaving(true); setError(''); setMessage(''); try { await guardarBanner(banner, editingBanner); setBanner({ ...blankBanner, tipo: activeSection }); setEditingBanner(null); await load(); setMessage('Banner guardado.'); } catch (e) { setError(e.message); } finally { setSaving(false); } }
+    function editBanner(item) { setActiveSection(item.tipo); setEditingBanner(item.id_banner); setBanner({ tipo: item.tipo, id_categoria: item.id_categoria || '', titulo: item.titulo || '', subtitulo: item.subtitulo || '', orden: item.orden ?? 0, imagen: null, archivo_actual: item.archivo || '', eliminar_imagen: false }); setTimeout(() => bannerFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }
+    function switchSection(section) { setActiveSection(section); setEditingBanner(null); setBanner({ ...blankBanner, tipo: section }); setMessage(''); setError(''); }
+    async function removeBanner(item) { if (!window.confirm(`¿Eliminar el banner “${item.titulo}”?`)) return; try { await eliminarBanner(item.id_banner); await load(); setMessage('Banner eliminado.'); } catch (e) { setError(e.message); } }
+    async function removeCategory(item) {
+        if (!window.confirm(`¿Eliminar la categoría “${item.nombre}” y su banner? Solo se puede eliminar si no tiene productos asociados.`)) return;
+        try {
+            setError(''); setMessage('');
+            await eliminarCategoria(item.id_categoria);
+            if (editingCategory === item.id_categoria) { setEditingCategory(null); setCategoryName(''); setCategoryDescription(''); }
+            await load(); setMessage('Categoría eliminada.');
+        } catch (e) { setError(e.message); }
+    }
+    const visibleBanners = banners.filter((item) => item.tipo === activeSection);
+    return <><Navbar /><main className="admin-store-page page-shell">
+        <header className="page-header"><p className="eyebrow eyebrow-dark">PANEL DE ADMINISTRACIÓN</p><h1>Contenido de la tienda</h1><p>Administra el carrusel principal y los banners de cada categoría.</p></header>
+        <nav className="admin-content-tabs" role="tablist" aria-label="Secciones de contenido">
+            <button type="button" role="tab" aria-selected={activeSection === 'inicio'} className={activeSection === 'inicio' ? 'active' : ''} onClick={() => switchSection('inicio')}>Carrusel</button>
+            <button type="button" role="tab" aria-selected={activeSection === 'categoria'} className={activeSection === 'categoria' ? 'active' : ''} onClick={() => switchSection('categoria')}>Categorías</button>
+        </nav>
+        {message && <p className="success">{message}</p>}{error && <p className="error">{error}</p>}
+        <div className="admin-store-grid">
+            <form ref={bannerFormRef} className="card admin-store-form" onSubmit={saveBanner}>
+                <h2><ImagePlus />{editingBanner ? 'Editar banner' : activeSection === 'inicio' ? 'Crear banner para el carrusel' : 'Crear banner de categoría'}</h2>
+                {activeSection === 'inicio' ? <p className="admin-section-note">Este banner aparecerá como una diapositiva del carrusel de la página principal.</p> : <label>Categoría<select required value={banner.id_categoria} onChange={(e) => setBanner({ ...banner, id_categoria: e.target.value })}><option value="">Seleccionar categoría</option>{categories.map((c) => <option value={c.id_categoria} key={c.id_categoria}>{c.nombre}</option>)}</select></label>}
+                <label>Título<input required maxLength={150} value={banner.titulo} onChange={(e) => setBanner({ ...banner, titulo: e.target.value })} /></label>
+                <label>Descripción corta<input maxLength={255} value={banner.subtitulo} onChange={(e) => setBanner({ ...banner, subtitulo: e.target.value })} /></label>
+                {activeSection === 'inicio' && <label>Orden<input type="number" min="0" value={banner.orden} onChange={(e) => setBanner({ ...banner, orden: e.target.value })} /></label>}
+                {(imagePreview || (banner.archivo_actual && !banner.eliminar_imagen)) && <div className="admin-banner-preview"><img src={imagePreview || `${API_URL.replace('/api', '')}/uploads/banners/${banner.archivo_actual}`} alt="Vista previa del banner" /><div><strong>{imagePreview ? 'Nueva imagen seleccionada' : 'Imagen actual'}</strong><small>{imagePreview ? 'Esta imagen se usará al guardar.' : 'Puedes conservarla o reemplazarla.'}</small><button type="button" className="secondary" onClick={() => { if (imagePreview) setBanner({ ...banner, imagen: null }); else setBanner({ ...banner, eliminar_imagen: true }); }}>{imagePreview ? 'Cancelar imagen nueva' : 'Quitar imagen actual'}</button></div></div>}
+                <label>{editingBanner ? 'Reemplazar imagen (opcional)' : 'Imagen (JPG, PNG, WebP)'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setBanner({ ...banner, imagen: e.target.files?.[0] || null, eliminar_imagen: false })} /></label>
+                {editingBanner && banner.eliminar_imagen && <p className="admin-image-removed">La imagen actual se quitará al guardar. <button type="button" onClick={() => setBanner({ ...banner, eliminar_imagen: false })}>Deshacer</button></p>}
+                <div className="actions"><button disabled={saving}><Save size={17} />{saving ? 'Guardando…' : editingBanner ? 'Actualizar banner' : 'Guardar banner'}</button>{editingBanner && <button className="secondary" type="button" onClick={() => { setEditingBanner(null); setBanner({ ...blankBanner, tipo: activeSection }); }}>Cancelar</button>}</div>
+            </form>
+            <section className="admin-banner-list"><h2>{activeSection === 'inicio' ? 'Banners del carrusel' : 'Banners por categoría'}</h2>{visibleBanners.length ? visibleBanners.map((item) => <article className="admin-banner-row" key={item.id_banner}><div className="admin-banner-thumb" style={item.archivo ? { backgroundImage: `url(${API_URL.replace('/api', '')}/uploads/banners/${item.archivo})` } : undefined} /><div><strong>{item.titulo}</strong><p>{item.tipo === 'inicio' ? 'Carrusel principal' : `Categoría: ${item.categoria || ''}`}{activeSection === 'inicio' ? ` · orden ${item.orden}` : ''}</p>{item.subtitulo && <small>{item.subtitulo}</small>}</div><button className="secondary" onClick={() => editBanner(item)} aria-label={`Editar banner ${item.titulo}`}><Pencil size={17} /></button><button className="secondary" onClick={() => removeBanner(item)} aria-label={`Eliminar banner ${item.titulo}`}><Trash2 size={17} /></button></article>) : <p className="empty-admin-banner">{activeSection === 'inicio' ? 'Aún no hay banners en el carrusel.' : 'Aún no hay banners para las categorías.'}</p>}
+                {activeSection === 'categoria' && <><form ref={categoryFormRef} className="card admin-category-form" onSubmit={saveCategory}><h2><Plus />{editingCategory ? 'Editar categoría' : 'Nueva categoría'}</h2><label>Nombre<input required maxLength={100} value={categoryName} onChange={(e) => setCategoryName(e.target.value)} placeholder="Ejemplo: Infantil" /></label><label>Descripción<input maxLength={255} value={categoryDescription} onChange={(e) => setCategoryDescription(e.target.value)} placeholder="Una frase para presentar la categoría" /></label><div className="actions"><button><Plus size={16} />{editingCategory ? 'Guardar categoría' : 'Agregar categoría'}</button>{editingCategory && <button type="button" className="secondary" onClick={() => { setEditingCategory(null); setCategoryName(''); setCategoryDescription(''); }}><X size={16} />Cancelar</button>}</div></form><div className="admin-categories-list"><h3>Categorías activas</h3>{categories.map((item) => <div key={item.id_categoria}><span><strong>{item.nombre}</strong><small>{item.descripcion || 'Sin descripción registrada.'}</small></span><div className="admin-category-actions"><button type="button" className="secondary" onClick={() => { setEditingCategory(item.id_categoria); setCategoryName(item.nombre); setCategoryDescription(item.descripcion || ''); setTimeout(() => categoryFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }}><Pencil size={15} />Editar</button><button type="button" className="secondary" onClick={() => removeCategory(item)} aria-label={`Eliminar categoría ${item.nombre}`} title="Eliminar categoría"><Trash2 size={15} />Eliminar</button></div></div>)}</div></>}
+            </section>
+        </div>
+    </main></>;
+}

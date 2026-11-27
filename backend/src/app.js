@@ -7,6 +7,7 @@ const productosRoutes = require('./routes/equipos.routes');
 const pedidosRoutes = require('./routes/pedidos.routes');
 const usuariosRoutes = require('./routes/usuarios.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
+const storeRoutes = require('./routes/store.routes');
 const errorHandler = require('./middlewares/error.middleware');
 
 const app = express();
@@ -24,6 +25,7 @@ app.use('/api/productos', productosRoutes);
 app.use('/api/pedidos', pedidosRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/store', storeRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ ok: false, message: 'Ruta no encontrada' });

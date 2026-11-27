@@ -12,6 +12,7 @@ import {
     setProductoActivo,
     updateProducto
 } from '../services/equipos.service';
+import { getCategorias } from '../services/store.service';
 
 export default function ProductCatalogPage() {
     const { user } = useAuth();
@@ -26,6 +27,7 @@ export default function ProductCatalogPage() {
     const [ordenPrecio, setOrdenPrecio] = useState('');
     const [error, setError] = useState('');
     const [aviso, setAviso] = useState('');
+    const [listaCategorias, setListaCategorias] = useState([]);
 
     const load = useCallback(async function load() {
         try {
@@ -38,6 +40,7 @@ export default function ProductCatalogPage() {
     }, [isAdmin]);
 
     useEffect(() => { load(); }, [load]);
+    useEffect(() => { getCategorias().then((result) => setListaCategorias(result.data || [])).catch((err) => setError(err.message)); }, []);
 
     async function addToCart(producto) {
         if (!isCustomer) {
@@ -107,7 +110,7 @@ export default function ProductCatalogPage() {
                 {error && <p className="error">{error}</p>}
                 {aviso && <p className="success" role="status">{aviso}</p>}
 
-                {isAdmin && <ProductForm editing={editing} onSubmit={save} onCancel={() => setEditing(null)} />}
+                {isAdmin && <ProductForm editing={editing} onSubmit={save} onCancel={() => setEditing(null)} categories={listaCategorias} />}
 
                 <div className="catalog-controls">
                     <label>Buscar producto

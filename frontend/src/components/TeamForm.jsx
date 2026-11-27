@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ImagePlus, Plus, Save, X } from 'lucide-react';
 import { urlImagen } from '../utils/format';
 
-const empty = { nombre: '', descripcion: '', categoria: '', marca: '', modelo: '', precio: '', stock: '' };
+const empty = { nombre: '', descripcion: '', categoria: '', marca: '', modelo: '', tipo_accesorio: '', precio: '', stock: '' };
+const tiposAccesorio = ['Cascos', 'Guantes', 'Pedales', 'Herramientas', 'Porta caramañola', 'Infladores', 'Otros'];
 const formatoMiles = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
 
 function formatoPrecioInput(valor) {
@@ -13,7 +14,7 @@ function formatoPrecioInput(valor) {
     return `$ ${formatoMiles.format(numero)}${decimal !== undefined ? `,${decimal.slice(0, 2)}` : ''}`;
 }
 
-export default function ProductForm({ editing, onSubmit, onCancel }) {
+export default function ProductForm({ editing, onSubmit, onCancel, categories = [] }) {
     const [form, setForm] = useState(empty);
     const [precioInput, setPrecioInput] = useState('');
     const [imagenFile, setImagenFile] = useState(null);
@@ -35,6 +36,7 @@ export default function ProductForm({ editing, onSubmit, onCancel }) {
             categoria: editing.categoria || '',
             marca: editing.marca || '',
             modelo: editing.modelo || '',
+            tipo_accesorio: editing.tipo_accesorio || '',
             precio: editing.precio ?? '',
             stock: editing.stock ?? ''
         } : empty);
@@ -124,7 +126,10 @@ export default function ProductForm({ editing, onSubmit, onCancel }) {
         <form ref={formRef} onSubmit={submit} className="card form-grid product-editor-form">
             <h2>{editing ? 'Editar producto' : 'Registrar producto'}</h2>
             <input name="nombre" placeholder="Nombre del producto" value={form.nombre} onChange={change} required maxLength={150} />
-            <input name="categoria" placeholder="Categoría" value={form.categoria} onChange={change} required maxLength={100} />
+            <select name="categoria" value={form.categoria} onChange={change} required>
+                <option value="">Selecciona una categoría</option>
+                {categories.map((item) => <option key={item.id_categoria} value={item.nombre}>{item.nombre}</option>)}
+            </select>
             <div className="product-form-row">
                 <input ref={priceInputRef} name="precio" type="text" inputMode="decimal" placeholder="$ 0 COP" value={precioInput} onChange={change} required aria-label="Precio en pesos colombianos" />
                 <input name="stock" type="number" min="0" step="1" placeholder="Existencias" value={form.stock} onChange={change} required />
@@ -133,6 +138,7 @@ export default function ProductForm({ editing, onSubmit, onCancel }) {
                 <input name="marca" placeholder="Marca" value={form.marca} onChange={change} maxLength={100} />
                 <input name="modelo" placeholder="Modelo" value={form.modelo} onChange={change} maxLength={100} />
             </div>
+            {form.categoria === 'Accesorios' && <select name="tipo_accesorio" value={form.tipo_accesorio} onChange={change} required><option value="">Tipo de accesorio</option>{tiposAccesorio.map((tipo) => <option key={tipo}>{tipo}</option>)}</select>}
             <textarea name="descripcion" placeholder="Descripción del producto" value={form.descripcion} onChange={change} rows="3" />
             <label className="image-upload-field">
                 <span><ImagePlus size={16} /> Imagen principal del producto</span>

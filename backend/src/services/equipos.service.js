@@ -30,6 +30,15 @@ async function getOrCreateLookupId(connection, table, idColumn, nombre) {
     return result.insertId;
 }
 
+async function getCategoriaId(connection, nombre) {
+    const [rows] = await connection.execute(
+        'SELECT id_categoria FROM categorias WHERE nombre = ? AND activo = 1',
+        [String(nombre || '').trim()]
+    );
+    if (!rows.length) throw new AppError('Selecciona una categoría existente y activa', 400);
+    return rows[0].id_categoria;
+}
+
 async function getProductoRows(executor, where = '', values = []) {
     return executor.execute(
         `SELECT p.*, c.nombre AS categoria, m.nombre AS marca, pi.archivo AS imagen
@@ -52,12 +61,15 @@ async function borrarImagenSiExiste(imagen) {
     }
 }
 
-function validarProducto({ nombre, categoria, precio, stock }) {
+function validarProducto({ nombre, categoria, tipo_accesorio, precio, stock }) {
     if (!String(nombre || '').trim()) {
         throw new AppError('El nombre del producto es obligatorio', 400);
     }
     if (!String(categoria || '').trim()) {
         throw new AppError('La categoría del producto es obligatoria', 400);
+    }
+    if (String(categoria).trim() === 'Accesorios' && !String(tipo_accesorio || '').trim()) {
+        throw new AppError('Selecciona el tipo de accesorio', 400);
     }
     const precioNumero = Number(precio);
     if (!Number.isFinite(precioNumero) || precioNumero < 0) {
@@ -94,18 +106,19 @@ async function createProducto(data, imagen, imagenes = []) {
     const connection = await pool.getConnection();
     try {
         await connection.beginTransaction();
-        const idCategoria = await getOrCreateLookupId(connection, 'categorias', 'id_categoria', String(data.categoria).trim());
+        const idCategoria = await getCategoriaId(connection, data.categoria);
         const idMarca = await getOrCreateLookupId(connection, 'marcas', 'id_marca', String(data.marca || '').trim());
         const [result] = await connection.execute(
             `INSERT INTO productos
-                (nombre, descripcion, id_categoria, id_marca, modelo, precio, stock)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                (nombre, descripcion, id_categoria, id_marca, modelo, tipo_accesorio, precio, stock)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 String(data.nombre).trim(),
                 String(data.descripcion || '').trim() || null,
                 idCategoria,
                 idMarca,
                 String(data.modelo || '').trim() || null,
+                String(data.tipo_accesorio || '').trim() || null,
                 precioNumero,
                 stockNumero
             ]
@@ -150,12 +163,12 @@ async function updateProducto(id, data, imagen, imagenes = [], eliminarImagenPri
         if (!productExists.length) throw new AppError('Producto no encontrado', 404);
 
         imagenAnterior = actualRows[0]?.archivo || null;
-        const idCategoria = await getOrCreateLookupId(connection, 'categorias', 'id_categoria', String(data.categoria).trim());
+        const idCategoria = await getCategoriaId(connection, data.categoria);
         const idMarca = await getOrCreateLookupId(connection, 'marcas', 'id_marca', String(data.marca || '').trim());
         await connection.execute(
             `UPDATE productos
              SET nombre = ?, descripcion = ?, id_categoria = ?, id_marca = ?, modelo = ?,
-                 precio = ?, stock = ?
+                 tipo_accesorio = ?, precio = ?, stock = ?
              WHERE id_producto = ?`,
             [
                 String(data.nombre).trim(),
@@ -163,6 +176,7 @@ async function updateProducto(id, data, imagen, imagenes = [], eliminarImagenPri
                 idCategoria,
                 idMarca,
                 String(data.modelo || '').trim() || null,
+                String(data.tipo_accesorio || '').trim() || null,
                 precioNumero,
                 stockNumero,
                 id

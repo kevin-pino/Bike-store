@@ -13,6 +13,7 @@ export function AuthProvider({ children }) {
         saveSession(result.token, result.user);
         setToken(result.token);
         setUser(result.user);
+        return result.user;
     }
 
     function logout() {
