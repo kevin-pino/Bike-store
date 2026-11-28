@@ -45,8 +45,6 @@ export default function LoginPage() {
                         <label className="login-field"><LockKeyhole size={21} /><input name="password" type={showPassword ? 'text' : 'password'} placeholder="Contraseña" value={form.password} onChange={change} autoComplete="current-password" required aria-label="Contraseña" /><button type="button" className="login-password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? <EyeOff size={21} /> : <Eye size={21} />}</button></label>
                         <button type="submit" className="login-submit" disabled={submitting}>{submitting ? 'Ingresando...' : 'Ingresar'}<ArrowRight size={23} /></button>
                     </form>
-                    <div className="login-divider"><span />o continúa con<span /></div>
-                    <button type="button" className="google-login" onClick={() => setError('El acceso con Google aún no está configurado. Ingresa con tu correo y contraseña.')}><span className="google-mark">G</span>Iniciar sesión con Google</button>
                     <div className="login-links"><Link to="/recuperar-contrasena"><LockKeyhole size={17} />¿Olvidaste tu contraseña?</Link><i /><span><UserRoundPlus size={19} />¿No tienes cuenta? <Link to="/registro">Regístrate</Link></span></div>
                     <p className="login-footnote"><span />Tienda didáctica de bicicletas y accesorios de ciclismo<span /></p>
                 </div>

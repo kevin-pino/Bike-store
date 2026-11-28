@@ -1,36 +1,45 @@
 const pool = require('../config/db');
 const AppError = require('../utils/AppError');
+const bannersFile = require('./banners-file.service');
 
 async function getCategorias() {
-    const [rows] = await pool.execute('SELECT id_categoria, nombre, descripcion, activo FROM categorias WHERE activo = 1 ORDER BY id_categoria');
+    const [rows] = await pool.execute('SELECT id_categoria, nombre, descripcion, url_imagen, activo FROM categorias WHERE activo = 1 ORDER BY id_categoria');
     return rows;
 }
 
-async function guardarCategoria(data, id = null) {
+async function guardarCategoria(data, archivo, id = null) {
     const nombre = String(data.nombre || '').trim();
     if (!nombre) throw new AppError('El nombre de la categoría es obligatorio', 400);
     if (id) {
-        const [result] = await pool.execute('UPDATE categorias SET nombre = ?, descripcion = ? WHERE id_categoria = ?', [nombre, String(data.descripcion || '').trim() || null, id]);
+        const [actual] = await pool.execute('SELECT url_imagen FROM categorias WHERE id_categoria = ?', [id]);
+        if (!actual.length) throw new AppError('Categoría no encontrada', 404);
+        const urlImagen = data.eliminar_imagen === 'true' ? null : archivo ? `/uploads/categorias/${archivo}` : actual[0].url_imagen;
+        const [result] = await pool.execute('UPDATE categorias SET nombre = ?, descripcion = ?, url_imagen = ? WHERE id_categoria = ?', [nombre, String(data.descripcion || '').trim() || null, urlImagen, id]);
         if (!result.affectedRows) throw new AppError('Categoría no encontrada', 404);
-        return;
+        return archivo || data.eliminar_imagen === 'true' ? actual[0].url_imagen : null;
     }
-    await pool.execute('INSERT INTO categorias (nombre, descripcion) VALUES (?, ?)', [nombre, String(data.descripcion || '').trim() || null]);
+    await pool.execute('INSERT INTO categorias (nombre, descripcion, url_imagen) VALUES (?, ?, ?)', [nombre, String(data.descripcion || '').trim() || null, archivo ? `/uploads/categorias/${archivo}` : null]);
+    return null;
 }
 
 async function eliminarCategoria(id) {
     const connection = await pool.getConnection();
+    let bannersEliminados = [];
+    let urlImagen = null;
     try {
         await connection.beginTransaction();
-        const [categorias] = await connection.execute('SELECT id_categoria FROM categorias WHERE id_categoria = ? FOR UPDATE', [id]);
+        const [categorias] = await connection.execute('SELECT id_categoria, url_imagen FROM categorias WHERE id_categoria = ? FOR UPDATE', [id]);
         if (!categorias.length) throw new AppError('Categoría no encontrada', 404);
+        urlImagen = categorias[0].url_imagen;
         const [productos] = await connection.execute('SELECT COUNT(*) AS total FROM productos WHERE id_categoria = ?', [id]);
         if (Number(productos[0].total) > 0) throw new AppError('No se puede eliminar esta categoría porque tiene productos asociados. Cambia esos productos a otra categoría primero.', 409);
-        const [banners] = await connection.execute("SELECT archivo FROM banners WHERE tipo = 'categoria' AND id_categoria = ? AND archivo IS NOT NULL", [id]);
+        bannersEliminados = await bannersFile.eliminarPorCategoria(id);
         await connection.execute('DELETE FROM categorias WHERE id_categoria = ?', [id]);
         await connection.commit();
-        return banners.map((banner) => banner.archivo);
+        return { banners: bannersEliminados.map((banner) => banner.url_imagen).filter(Boolean), url_imagen: urlImagen };
     } catch (error) {
         await connection.rollback();
+        await bannersFile.restaurar(bannersEliminados);
         throw error;
     } finally {
         connection.release();
@@ -38,37 +47,58 @@ async function eliminarCategoria(id) {
 }
 
 async function listarBanners(tipo, idCategoria) {
-    const conditions = ['b.activo = 1'];
-    const values = [];
-    if (tipo) { conditions.push('b.tipo = ?'); values.push(tipo); }
-    if (idCategoria) { conditions.push('b.id_categoria = ?'); values.push(idCategoria); }
-    const [rows] = await pool.execute(`SELECT b.*, c.nombre AS categoria FROM banners b LEFT JOIN categorias c ON c.id_categoria = b.id_categoria WHERE ${conditions.join(' AND ')} ORDER BY b.orden, b.id_banner`, values);
-    return rows;
+    const banners = await bannersFile.readAll();
+    const [categories] = await pool.execute('SELECT id_categoria, nombre FROM categorias');
+    const categoryNames = new Map(categories.map((category) => [Number(category.id_categoria), category.nombre]));
+    return banners
+        .filter((banner) => Number(banner.activo) === 1)
+        .filter((banner) => !tipo || banner.tipo === tipo)
+        .filter((banner) => !idCategoria || Number(banner.id_categoria) === Number(idCategoria))
+        .map((banner) => ({ ...banner, categoria: categoryNames.get(Number(banner.id_categoria)) || null }))
+        .sort((a, b) => Number(a.orden) - Number(b.orden) || Number(a.id_banner) - Number(b.id_banner));
 }
 
 async function listarBannersAdmin() {
-    const [rows] = await pool.execute('SELECT b.*, c.nombre AS categoria FROM banners b LEFT JOIN categorias c ON c.id_categoria = b.id_categoria ORDER BY b.tipo, b.orden, b.id_banner');
-    return rows;
+    const banners = await bannersFile.readAll();
+    const [categories] = await pool.execute('SELECT id_categoria, nombre FROM categorias');
+    const categoryNames = new Map(categories.map((category) => [Number(category.id_categoria), category.nombre]));
+    return banners
+        .map((banner) => ({ ...banner, categoria: categoryNames.get(Number(banner.id_categoria)) || null }))
+        .sort((a, b) => a.tipo.localeCompare(b.tipo) || Number(a.orden) - Number(b.orden) || Number(a.id_banner) - Number(b.id_banner));
 }
 
 async function guardarBanner(data, archivo, id = null) {
     const tipo = data.tipo === 'categoria' ? 'categoria' : 'inicio';
     const idCategoria = tipo === 'categoria' ? Number(data.id_categoria) : null;
     if (!String(data.titulo || '').trim()) throw new AppError('El título del banner es obligatorio', 400);
-    if (tipo === 'categoria' && !Number.isSafeInteger(idCategoria)) throw new AppError('Selecciona una categoría', 400);
-    if (id) {
-        const [current] = await pool.execute('SELECT archivo FROM banners WHERE id_banner = ?', [id]);
-        if (!current.length) throw new AppError('Banner no encontrado', 404);
-        const archivoActualizado = data.eliminar_imagen === 'true' ? null : (archivo || current[0].archivo);
-        await pool.execute('UPDATE banners SET tipo = ?, id_categoria = ?, titulo = ?, subtitulo = ?, archivo = ?, orden = ?, activo = ? WHERE id_banner = ?', [tipo, idCategoria, String(data.titulo).trim(), String(data.subtitulo || '').trim() || null, archivoActualizado, Number(data.orden) || 0, data.activo === 'false' ? 0 : 1, id]);
-        return current[0].archivo;
+    if (tipo === 'categoria') {
+        if (!Number.isSafeInteger(idCategoria) || idCategoria < 1) throw new AppError('Selecciona una categoría', 400);
+        const [categories] = await pool.execute('SELECT id_categoria FROM categorias WHERE id_categoria = ? AND activo = 1', [idCategoria]);
+        if (!categories.length) throw new AppError('Selecciona una categoría existente y activa', 400);
     }
-    await pool.execute('INSERT INTO banners (tipo, id_categoria, titulo, subtitulo, archivo, orden) VALUES (?, ?, ?, ?, ?, ?)', [tipo, idCategoria, String(data.titulo).trim(), String(data.subtitulo || '').trim() || null, archivo || null, Number(data.orden) || 0]);
+    const orden = Number(data.orden || 0);
+    if (!Number.isInteger(orden) || orden < 0 || orden > 65535) throw new AppError('El orden debe ser un entero entre 0 y 65535', 400);
+    const fields = {
+        tipo,
+        id_categoria: idCategoria,
+        titulo: String(data.titulo).trim(),
+        subtitulo: String(data.subtitulo || '').trim() || null,
+        orden,
+        activo: data.activo === 'false' ? 0 : 1
+    };
+    if (id) {
+        const { anterior } = await bannersFile.actualizar(id, (current) => ({
+            ...fields,
+            url_imagen: data.eliminar_imagen === 'true' ? null : (archivo ? `/uploads/banners/${archivo}` : current.url_imagen)
+        }));
+        return anterior.url_imagen;
+    }
+    await bannersFile.crear({ ...fields, url_imagen: archivo ? `/uploads/banners/${archivo}` : null });
 }
 
 async function eliminarBanner(id) {
-    const [result] = await pool.execute('DELETE FROM banners WHERE id_banner = ?', [id]);
-    if (!result.affectedRows) throw new AppError('Banner no encontrado', 404);
+    const banner = await bannersFile.eliminar(id);
+    return banner.url_imagen;
 }
 
 async function getFavoritos(idUsuario) {

@@ -1,7 +1,10 @@
 import { SERVER_URL } from '../config/env';
 
-export function urlImagen(nombreArchivo) {
-    return nombreArchivo ? `${SERVER_URL}/uploads/productos/${nombreArchivo}` : null;
+export function urlImagen(url) {
+    if (!url) return null;
+    if (/^https?:\/\//i.test(url)) return url;
+    if (url.startsWith('/uploads/')) return `${SERVER_URL}${url}`;
+    return `${SERVER_URL}/uploads/productos/${url}`;
 }
 
 export function formatoPrecio(valor) {

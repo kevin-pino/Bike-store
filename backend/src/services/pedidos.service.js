@@ -60,9 +60,14 @@ async function finalizarCompra(idUsuario, datos) {
         const numeroPedido = `BS-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         const total = (totalCentavos / 100).toFixed(2);
         const [venta] = await connection.execute(
-            `INSERT INTO ventas (numero_venta, id_usuario, estado, total, direccion_envio, ciudad, metodo_pago)
-             VALUES (?, ?, 'pagado_simulado', ?, ?, ?, 'PAGO_SIMULADO')`,
+            `INSERT INTO ventas (numero_venta, id_usuario, estado, total, direccion_envio, ciudad)
+             VALUES (?, ?, 'confirmada', ?, ?, ?)`,
             [numeroPedido, idUsuario, total, datos.direccion.trim(), datos.ciudad.trim()]
+        );
+        await connection.execute(
+            `INSERT INTO pagos (id_venta, monto, medio_pago, estado_pago, fecha_pago)
+             VALUES (?, ?, 'PAGO_SIMULADO', 'aprobado', CURRENT_TIMESTAMP)`,
+            [venta.insertId, total]
         );
 
         for (const item of lineas) {
@@ -83,7 +88,7 @@ async function finalizarCompra(idUsuario, datos) {
         return {
             id_venta: venta.insertId,
             numeroPedido: numeroPedido,
-            estado: 'pagado_simulado',
+            estado: 'confirmada',
             total,
             mensaje: 'Pago simulado procesado correctamente',
             productos: lineas.map((item) => ({
@@ -128,7 +133,8 @@ async function getMisPedidos(idUsuario) {
                 direccion_envio: row.direccion_envio,
                 ciudad: row.ciudad,
                 created_at: row.created_at,
-                productos: []
+                productos: [],
+                pagos: []
             };
             pedidos.set(row.id_pedido, pedido);
         }
@@ -139,6 +145,25 @@ async function getMisPedidos(idUsuario) {
                 precio_unitario: Number(row.precio_unitario).toFixed(2),
                 cantidad: Number(row.cantidad),
                 subtotal: Number(row.subtotal).toFixed(2)
+            });
+        }
+    }
+    const idsPedidos = [...pedidos.keys()];
+    if (idsPedidos.length) {
+        const placeholders = idsPedidos.map(() => '?').join(', ');
+        const [payments] = await pool.execute(
+            `SELECT id_pago, id_venta, monto, medio_pago, estado_pago, fecha_pago, referencia_transaccion, created_at
+             FROM pagos WHERE id_venta IN (${placeholders}) ORDER BY created_at, id_pago`, idsPedidos
+        );
+        for (const payment of payments) {
+            pedidos.get(payment.id_venta)?.pagos.push({
+                id_pago: payment.id_pago,
+                monto: Number(payment.monto).toFixed(2),
+                medio_pago: payment.medio_pago,
+                estado_pago: payment.estado_pago,
+                fecha_pago: payment.fecha_pago,
+                referencia_transaccion: payment.referencia_transaccion,
+                created_at: payment.created_at
             });
         }
     }

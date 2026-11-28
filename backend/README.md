@@ -6,7 +6,7 @@ API didáctica de BikeStore construida con Express y MySQL. Conserva la autentic
 
 Ejecuta `../SQL/bikestore.sql` en MySQL tanto para una instalación nueva como para migrar una base existente. Si ya hay datos, crea primero una copia de seguridad. El script mueve categorías y marcas a catálogos, traslada la imagen principal a la galería y elimina la columna derivada de subtotal. Conserva productos, imágenes y ventas; también migra el historial antiguo de pedidos cuando aún está presente.
 
-El esquema aplica 1FN, 2FN y 3FN a los datos del catálogo: cada producto referencia una categoría y una marca por ID; las imágenes se guardan en una relación 1:N y el backend mantiene una sola imagen principal por producto dentro de una transacción. El modelo sigue como atributo del producto porque no hay una dependencia funcional independiente definida para un catálogo de modelos. El nombre y el precio unitario de cada detalle de venta son instantáneas históricas. El subtotal de línea se calcula como precio por cantidad; el total de la venta se conserva como el importe financiero registrado al cerrar la compra.
+El esquema aplica 1FN, 2FN y 3FN a los datos del catálogo: cada producto referencia una categoría y una marca por ID; las imágenes se guardan en una relación 1:N y el backend mantiene una sola imagen principal por producto dentro de una transacción. MySQL guarda únicamente la URL relativa de cada imagen de producto (`/uploads/productos/...`); los archivos se guardan en el servidor y nunca como datos binarios. Los banners administrables se guardan en `data/banners.json`, también con una URL y no con el contenido de la imagen. Conserva ese archivo al desplegar o respaldar el backend. Los cobros se separan en `pagos`, relacionados con la venta, para guardar monto, medio, estado, fecha y referencia opcional. El checkout actual registra el medio `PAGO_SIMULADO`; no se conecta ninguna pasarela. El modelo sigue como atributo del producto porque no hay una dependencia funcional independiente definida para un catálogo de modelos. El nombre y el precio unitario de cada detalle de venta son instantáneas históricas. El subtotal de línea se calcula como precio por cantidad; el total de la venta se conserva como el importe total de la compra.
 
 ## Variables de entorno
 
@@ -43,7 +43,7 @@ Las imágenes aceptadas son JPG, PNG o WebP, con un tamaño máximo de 2 MB cada
 
 ## Carrito y compra simulada
 
-El carrito se conserva en `sessionStorage` por cuenta dentro de la pestaña del navegador; sobrevive a recargas y se elimina al cerrar la pestaña/sesión. Agregar, cambiar cantidades o quitar productos no consulta la base de datos. Al confirmar el checkout, el servidor vuelve a consultar precios y existencias, registra la venta y sus detalles, y descuenta el inventario dentro de una transacción.
+El carrito se conserva en `sessionStorage` por cuenta dentro de la pestaña del navegador; sobrevive a recargas y se elimina al cerrar la pestaña/sesión. Agregar, cambiar cantidades o quitar productos no consulta la base de datos. Al confirmar el checkout, el servidor vuelve a consultar precios y existencias, registra la venta, un pago simulado aprobado y sus detalles, y descuenta el inventario dentro de una transacción.
 
 Solo clientes autenticados:
 - `POST /api/pedidos/checkout`

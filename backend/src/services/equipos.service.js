@@ -9,7 +9,7 @@ async function agregarImagenes(rows, executor = pool) {
     const ids = rows.map((row) => row.id_producto);
     const placeholders = ids.map(() => '?').join(', ');
     const [images] = await executor.execute(
-        `SELECT id_imagen, id_producto, archivo, es_principal, orden FROM producto_imagenes
+        `SELECT id_imagen, id_producto, url_imagen, es_principal, orden FROM producto_imagenes
          WHERE id_producto IN (${placeholders}) ORDER BY es_principal DESC, orden, id_imagen`,
         ids
     );
@@ -41,7 +41,7 @@ async function getCategoriaId(connection, nombre) {
 
 async function getProductoRows(executor, where = '', values = []) {
     return executor.execute(
-        `SELECT p.*, c.nombre AS categoria, m.nombre AS marca, pi.archivo AS imagen
+        `SELECT p.*, c.nombre AS categoria, m.nombre AS marca, pi.url_imagen AS imagen
          FROM productos p
          JOIN categorias c ON c.id_categoria = p.id_categoria
          LEFT JOIN marcas m ON m.id_marca = p.id_marca
@@ -53,9 +53,11 @@ async function getProductoRows(executor, where = '', values = []) {
 
 async function borrarImagenSiExiste(imagen) {
     if (!imagen) return;
-    if (path.basename(imagen) !== imagen) return;
+    const prefix = '/uploads/productos/';
+    const filename = imagen.startsWith(prefix) ? imagen.slice(prefix.length) : imagen;
+    if (!filename || path.basename(filename) !== filename || filename.includes('://')) return;
     try {
-        await fs.unlink(path.join(UPLOAD_DIR, imagen));
+        await fs.unlink(path.join(UPLOAD_DIR, filename));
     } catch {
         // La imagen puede haber sido retirada previamente del disco.
     }
@@ -103,6 +105,7 @@ async function getProductoById(id) {
 
 async function createProducto(data, imagen, imagenes = []) {
     const { precioNumero, stockNumero } = validarProducto(data);
+    if (!imagen) throw new AppError('La imagen principal del producto es obligatoria', 400);
     const connection = await pool.getConnection();
     try {
         await connection.beginTransaction();
@@ -125,14 +128,14 @@ async function createProducto(data, imagen, imagenes = []) {
         );
         if (imagen) {
             await connection.execute(
-                'INSERT INTO producto_imagenes (id_producto, archivo, es_principal, orden) VALUES (?, ?, 1, 0)',
-                [result.insertId, imagen]
+                'INSERT INTO producto_imagenes (id_producto, url_imagen, es_principal, orden) VALUES (?, ?, 1, 0)',
+                [result.insertId, `/uploads/productos/${imagen}`]
             );
         }
         if (imagenes.length) {
             await connection.query(
-                'INSERT INTO producto_imagenes (id_producto, archivo, es_principal, orden) VALUES ?',
-                [imagenes.map((archivo, index) => [result.insertId, archivo.filename, 0, index + 1])]
+                'INSERT INTO producto_imagenes (id_producto, url_imagen, es_principal, orden) VALUES ?',
+                [imagenes.map((archivo, index) => [result.insertId, `/uploads/productos/${archivo.filename}`, 0, index + 1])]
             );
         }
         const [rows] = await getProductoRows(connection, 'WHERE p.id_producto = ?', [result.insertId]);
@@ -154,15 +157,14 @@ async function updateProducto(id, data, imagen, imagenes = [], eliminarImagenPri
     let imagenesAdicionalesEliminadas = [];
     try {
         await connection.beginTransaction();
-        const [actualRows] = await connection.execute(
-            `SELECT pi.id_imagen, pi.archivo FROM producto_imagenes pi
-             WHERE pi.id_producto = ? AND pi.es_principal = 1 FOR UPDATE`,
-            [id]
-        );
         const [productExists] = await connection.execute('SELECT id_producto FROM productos WHERE id_producto = ? FOR UPDATE', [id]);
         if (!productExists.length) throw new AppError('Producto no encontrado', 404);
+        const [actualRows] = await connection.execute(
+            `SELECT pi.id_imagen, pi.url_imagen FROM producto_imagenes pi
+             WHERE pi.id_producto = ? AND pi.es_principal = 1 FOR UPDATE`, [id]
+        );
 
-        imagenAnterior = actualRows[0]?.archivo || null;
+        imagenAnterior = actualRows[0]?.url_imagen || null;
         const idCategoria = await getCategoriaId(connection, data.categoria);
         const idMarca = await getOrCreateLookupId(connection, 'marcas', 'id_marca', String(data.marca || '').trim());
         await connection.execute(
@@ -188,31 +190,41 @@ async function updateProducto(id, data, imagen, imagenes = [], eliminarImagenPri
             }
             if (imagen) {
                 await connection.execute(
-                    'INSERT INTO producto_imagenes (id_producto, archivo, es_principal, orden) VALUES (?, ?, 1, 0)',
-                    [id, imagen]
+                    'INSERT INTO producto_imagenes (id_producto, url_imagen, es_principal, orden) VALUES (?, ?, 1, 0)',
+                    [id, `/uploads/productos/${imagen}`]
                 );
             }
         }
         if (imagenes.length) {
             await connection.query(
-                'INSERT INTO producto_imagenes (id_producto, archivo, es_principal, orden) VALUES ?',
-                [imagenes.map((archivo, index) => [id, archivo.filename, 0, index + 1])]
+                'INSERT INTO producto_imagenes (id_producto, url_imagen, es_principal, orden) VALUES ?',
+                [imagenes.map((archivo, index) => [id, `/uploads/productos/${archivo.filename}`, 0, index + 1])]
             );
         }
         const idsEliminar = [...new Set(imagenesEliminar.map(Number).filter((idImagen) => Number.isSafeInteger(idImagen) && idImagen > 0))];
         if (idsEliminar.length) {
             const placeholders = idsEliminar.map(() => '?').join(', ');
             const [actuales] = await connection.execute(
-                `SELECT id_imagen, archivo FROM producto_imagenes
+                `SELECT id_imagen, url_imagen FROM producto_imagenes
                  WHERE id_producto = ? AND id_imagen IN (${placeholders}) FOR UPDATE`,
                 [id, ...idsEliminar]
             );
-            imagenesAdicionalesEliminadas = actuales.map((image) => image.archivo);
+            imagenesAdicionalesEliminadas = actuales.map((image) => image.url_imagen);
             await connection.execute(
                 `DELETE FROM producto_imagenes
                  WHERE id_producto = ? AND id_imagen IN (${placeholders})`,
                 [id, ...idsEliminar]
             );
+        }
+        const [primaryRows] = await connection.execute(
+            'SELECT id_imagen FROM producto_imagenes WHERE id_producto = ? AND es_principal = 1 FOR UPDATE', [id]
+        );
+        if (!primaryRows.length) {
+            const [galleryRows] = await connection.execute(
+                'SELECT id_imagen FROM producto_imagenes WHERE id_producto = ? ORDER BY orden, id_imagen LIMIT 1 FOR UPDATE', [id]
+            );
+            if (!galleryRows.length) throw new AppError('El producto debe conservar una imagen principal', 400);
+            await connection.execute('UPDATE producto_imagenes SET es_principal = 1 WHERE id_imagen = ?', [galleryRows[0].id_imagen]);
         }
         await connection.commit();
     } catch (error) {

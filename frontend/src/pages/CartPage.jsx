@@ -110,7 +110,7 @@ export default function CartPage() {
                     </section>
                 )}
                 {carrito.items.length === 0 ? (
-                    <section className="card empty-state"><p>Tu carrito está vacío.</p><Link to="/catalogo">Volver al catálogo</Link></section>
+                    <section className="card empty-state"><p>Tu carrito está vacío.</p><Link to="/">Volver a la tienda</Link></section>
                 ) : (
                     <>
                         {!checkoutStep && <section className="cart-list" aria-label="Productos en el carrito">

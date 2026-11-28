@@ -18,7 +18,7 @@ function buildFilters({ desde, hasta, categoria }) {
     const end = validateDate(hasta, 'final');
     if (start && end && start > end) throw new AppError('La fecha inicial no puede ser posterior a la final', 400);
     const category = String(categoria || '').trim().slice(0, 100);
-    const conditions = ["ve.estado = 'pagado_simulado'"];
+    const conditions = ["ve.estado = 'confirmada'"];
     const values = [];
     if (start) { conditions.push('ve.created_at >= ?'); values.push(`${start} 00:00:00`); }
     if (end) { conditions.push('ve.created_at < DATE_ADD(?, INTERVAL 1 DAY)'); values.push(`${end} 00:00:00`); }

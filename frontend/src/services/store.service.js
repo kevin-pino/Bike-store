@@ -1,8 +1,16 @@
 import { api } from './api';
 
 export function getCategorias() { return api('/store/categorias'); }
-export function crearCategoria(data) { return api('/store/categorias', { method: 'POST', body: JSON.stringify(data) }); }
-export function editarCategoria(id, data) { return api(`/store/categorias/${id}`, { method: 'PUT', body: JSON.stringify(data) }); }
+function categoryForm(data) {
+    const body = new FormData();
+    body.append('nombre', data.nombre || '');
+    body.append('descripcion', data.descripcion || '');
+    body.append('eliminar_imagen', data.eliminar_imagen ? 'true' : 'false');
+    if (data.imagen) body.append('imagen', data.imagen);
+    return body;
+}
+export function crearCategoria(data) { return api('/store/categorias', { method: 'POST', body: categoryForm(data) }); }
+export function editarCategoria(id, data) { return api(`/store/categorias/${id}`, { method: 'PUT', body: categoryForm(data) }); }
 export function eliminarCategoria(id) { return api(`/store/categorias/${id}`, { method: 'DELETE' }); }
 export function getBanners(tipo, idCategoria) {
     const query = new URLSearchParams();

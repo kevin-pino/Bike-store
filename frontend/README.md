@@ -1,6 +1,6 @@
 # BikeStore Frontend
 
-Interfaz de BikeStore creada con React y Vite. En esta primera etapa reutiliza la estructura del frontend del CRUD original y presenta un catálogo público de productos; el formulario de mantenimiento aparece únicamente para usuarios administradores.
+Interfaz de BikeStore creada con React y Vite. Incluye catálogo, cuentas, carrito, checkout simulado y administración de la tienda.
 
 ## Requisitos
 - Node.js 20+
@@ -23,11 +23,11 @@ Frontend: `http://localhost:5173`
 - `utils`: sesión, formato de precio y rutas de imágenes.
 
 
-El carrito se guarda en `sessionStorage` del navegador: no hace consultas a la base de datos al agregar, quitar o cambiar cantidades, sobrevive a recargas y se borra al cerrar la pestaña/sesión. Al confirmar el checkout, la API valida precios y existencias y registra la venta finalizada. El pago es simulado y no procesa tarjetas ni cuentas reales.
+El carrito se guarda en `sessionStorage` del navegador. Al confirmar el checkout, la API valida precios y existencias y registra la venta junto con un pago simulado. No procesa tarjetas ni cuentas reales.
 
 El formulario de productos permite cargar una imagen principal y hasta seis imágenes adicionales; la ficha del catálogo las presenta en una galería vertical.
 
 
-Los administradores cuentan con vistas de dashboard y gestión de usuarios. El reporte se puede descargar como CSV compatible con Excel o imprimirse/guardarse como PDF desde el diálogo del navegador.
+Los administradores cuentan con vistas de dashboard, gestión de usuarios y edición de banners. La información de banners se conserva en `backend/data/banners.json`; las imágenes se guardan en `backend/uploads/banners`. El reporte se puede descargar como CSV compatible con Excel o imprimirse/guardarse como PDF desde el diálogo del navegador.
 
 El registro no requiere confirmar el correo. La recuperación consulta el correo en la base de datos y permite establecer una nueva contraseña cuando la cuenta existe.

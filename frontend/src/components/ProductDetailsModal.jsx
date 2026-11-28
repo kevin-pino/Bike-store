@@ -53,7 +53,7 @@ export default function ProductDetailsModal({ product, isCustomer, onClose, onAd
                 <div className="product-details-image">
                     {product.imagen && <img src={urlImagen(product.imagen)} alt={`${product.nombre}, imagen principal`} />}
                     {(product.imagenes || []).map((image, index) => (
-                        <img key={image.id_imagen || image.archivo} src={urlImagen(image.archivo)} alt={`${product.nombre}, imagen adicional ${index + 1}`} />
+                        <img key={image.id_imagen || image.url_imagen} src={urlImagen(image.url_imagen)} alt={`${product.nombre}, imagen adicional ${index + 1}`} />
                     ))}
                     {!product.imagen && !(product.imagenes || []).length && <span>Sin imagen disponible</span>}
                 </div>

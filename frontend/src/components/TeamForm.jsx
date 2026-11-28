@@ -142,7 +142,7 @@ export default function ProductForm({ editing, onSubmit, onCancel, categories = 
             <textarea name="descripcion" placeholder="Descripción del producto" value={form.descripcion} onChange={change} rows="3" />
             <label className="image-upload-field">
                 <span><ImagePlus size={16} /> Imagen principal del producto</span>
-                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={changeImagen} />
+                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={changeImagen} required={!editing && !preview} />
             </label>
             {preview && <div className="image-preview image-preview-removable"><img src={preview} alt="Vista previa del producto" /><button type="button" className="image-preview-remove" onClick={removeMainImage} aria-label="Quitar imagen principal" title="Quitar imagen principal"><X size={14} /></button></div>}
             {eliminarImagenPrincipal && <p className="image-removal-note">La imagen principal se eliminará al guardar los cambios.</p>}
@@ -155,7 +155,7 @@ export default function ProductForm({ editing, onSubmit, onCancel, categories = 
                 <p>Imágenes adicionales actuales</p>
                 <div className="image-preview-list">
                     {editing.imagenes.filter((image) => !imagenesEliminar.includes(image.id_imagen)).map((image) => <div className="image-preview image-preview-removable" key={image.id_imagen}>
-                        <img src={urlImagen(image.archivo)} alt="Imagen adicional actual" />
+                        <img src={urlImagen(image.url_imagen)} alt="Imagen adicional actual" />
                         <button type="button" className="image-preview-remove" onClick={() => removeAdditionalImage(image.id_imagen)} aria-label="Eliminar esta imagen" title="Eliminar esta imagen"><X size={14} /></button>
                     </div>)}
                 </div>

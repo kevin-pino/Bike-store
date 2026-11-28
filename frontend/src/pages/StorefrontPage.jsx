@@ -10,7 +10,7 @@ import { getBanners, getCategorias, getFavoritos, guardarFavorito } from '../ser
 import { SERVER_URL } from '../config/env';
 
 const bannersLocales = {
-    inicio: '/images/banners/home.jpg', montana: '/images/banners/montana.jpg', ruta: '/images/banners/ruta.jpg', gravel: '/images/banners/gravel.jpg',
+    inicio: '/images/banners/home.jpg', montana: '/images/banners/montana.jpg', ruta: '/images/banners/ruta.jpg', gravel: '/images/banners/ruta.jpg',
     bmx: '/images/banners/bmx.jpg', urbanas: '/images/banners/urbanas.jpg', electricas: '/images/banners/electricas.jpg', accesorios: '/images/banners/accesorios.jpg'
 };
 const bannersInicialesInicio = [
@@ -19,9 +19,9 @@ const bannersInicialesInicio = [
     { titulo: 'Cada ruta empieza contigo', subtitulo: 'Prepárate para llegar más lejos.', categoria: 'Montaña', imagenLocal: '/images/banners/carrusel-home-3.png' }
 ];
 const slug = (value = '') => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-');
-const bannerUrl = (banner, category) => banner?.archivo
-    ? `${SERVER_URL}/uploads/banners/${banner.archivo}`
-    : banner?.imagenLocal || bannersLocales[slug(category)] || bannersLocales.inicio;
+const bannerUrl = (banner, category) => banner?.url_imagen
+    ? (/^https?:\/\//i.test(banner.url_imagen) ? banner.url_imagen : `${SERVER_URL}${banner.url_imagen}`)
+    : banner?.imagenLocal || bannersLocales[slug(category)] || bannersLocales.accesorios;
 
 export default function StorefrontPage({ favoritesOnly = false }) {
     const { slug: categorySlug } = useParams();
@@ -128,7 +128,7 @@ export default function StorefrontPage({ favoritesOnly = false }) {
         </section>}
 
         {isHome && <>
-            <section className="home-categories page-shell"><div className="section-heading"><div><p className="eyebrow eyebrow-dark">ENCUENTRA TU CAMINO</p><h2>Nuestras categorías</h2></div><Link to="/categoria/montana">Ver bicicletas <ArrowRight size={17} /></Link></div><div className="category-cards">{cards.map((item) => <Link to={`/categoria/${slug(item.nombre)}`} className="category-card" key={item.id_categoria} style={{ backgroundImage: `linear-gradient(0deg,rgba(0,0,0,.83),rgba(0,0,0,.02) 75%),url("${bannerUrl(null, item.nombre)}")` }}><span>{item.nombre}</span><small>Explorar <ArrowRight size={15} /></small></Link>)}</div></section>
+            <section className="home-categories page-shell"><div className="section-heading"><div><p className="eyebrow eyebrow-dark">ENCUENTRA TU CAMINO</p><h2>Nuestras categorías</h2></div><Link to="/categoria/montana">Ver bicicletas <ArrowRight size={17} /></Link></div><div className="category-cards">{cards.map((item) => <Link to={`/categoria/${slug(item.nombre)}`} className="category-card" key={item.id_categoria}><div className="category-card-image"><img src={bannerUrl(item, item.nombre)} alt="" loading="lazy" /></div><span>{item.nombre}</span><small>Explorar <ArrowRight size={15} /></small></Link>)}</div></section>
             <section className="service-benefits"><div><Truck /><span>Envíos nacionales</span></div><div><ShieldCheck /><span>Compra segura</span></div><div><RotateCcw /><span>Pagos fáciles</span></div><div><Headphones /><span>Asesoría especializada</span></div></section>
         </>}
 

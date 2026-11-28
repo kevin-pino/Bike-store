@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Backend pedagogico CRUD + autenticacion + roles",
+  "description": "API de BikeStore para catálogo, ventas y administración",
   "keywords": [
     "laboratorio",
     "backend"
