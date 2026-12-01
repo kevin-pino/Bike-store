@@ -136,13 +136,30 @@ CREATE TABLE IF NOT EXISTS detalles_venta (
 ) ENGINE=InnoDB;
 
 -- Categorías iniciales. INSERT IGNORE conserva nombres y datos personalizados.
-INSERT IGNORE INTO categorias (nombre, descripcion) VALUES
-    ('Montaña', 'Bicicletas para senderos y terrenos exigentes'),
-    ('Ruta', 'Bicicletas para velocidad y largas distancias'),
-    ('Gravel', 'Versatilidad entre carretera y caminos destapados'),
-    ('BMX', 'Bicicletas para trucos, pista y estilo urbano'),
-    ('Urbanas', 'Movilidad cómoda para el día a día'),
-    ('Eléctricas', 'Asistencia eléctrica para llegar más lejos'),
-    ('Accesorios', 'Equipamiento, repuestos y seguridad');
+-- Las imágenes se sirven desde backend/uploads/categorias mediante /uploads.
+INSERT IGNORE INTO categorias (nombre, descripcion, url_imagen) VALUES
+    ('Montaña', 'Bicicletas para senderos y terrenos exigentes', '/uploads/categorias/1795887521366-614760651.jpg'),
+    ('Ruta', 'Bicicletas para velocidad y largas distancias', '/uploads/categorias/1795888572153-383959843.png'),
+    ('Gravel', 'Versatilidad entre carretera y caminos destapados', '/uploads/categorias/1795888580628-879164471.png'),
+    ('BMX', 'Bicicletas para trucos, pista y estilo urbano', '/uploads/categorias/1795888600998-936886265.jpg'),
+    ('Urbanas', 'Movilidad cómoda para el día a día', '/uploads/categorias/1795888617108-115621970.png'),
+    ('Eléctricas', 'Asistencia eléctrica para llegar más lejos', '/uploads/categorias/1795888624443-66205011.jpg'),
+    ('Accesorios', 'Equipamiento, repuestos y seguridad', '/uploads/categorias/1795889593661-629183492.jpg');
+
+-- Corrige instalaciones creadas por versiones anteriores del script que no
+-- guardaban la ruta. Solo se completa una ruta vacía; una imagen personalizada
+-- cargada desde el panel de administración no se reemplaza.
+UPDATE categorias
+SET url_imagen = CASE nombre
+    WHEN 'Montaña' THEN '/uploads/categorias/1795887521366-614760651.jpg'
+    WHEN 'Ruta' THEN '/uploads/categorias/1795888572153-383959843.png'
+    WHEN 'Gravel' THEN '/uploads/categorias/1795888580628-879164471.png'
+    WHEN 'BMX' THEN '/uploads/categorias/1795888600998-936886265.jpg'
+    WHEN 'Urbanas' THEN '/uploads/categorias/1795888617108-115621970.png'
+    WHEN 'Eléctricas' THEN '/uploads/categorias/1795888624443-66205011.jpg'
+    WHEN 'Accesorios' THEN '/uploads/categorias/1795889593661-629183492.jpg'
+    ELSE url_imagen
+END
+WHERE url_imagen IS NULL OR TRIM(url_imagen) = '';
 
 -- Los banners permanecen en backend/data/banners.json y no se guardan aquí.

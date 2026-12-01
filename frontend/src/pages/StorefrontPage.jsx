@@ -13,6 +13,12 @@ const bannersLocales = {
     inicio: '/images/banners/home.jpg', montana: '/images/banners/montana.jpg', ruta: '/images/banners/ruta.jpg', gravel: '/images/banners/ruta.jpg',
     bmx: '/images/banners/bmx.jpg', urbanas: '/images/banners/urbanas.jpg', electricas: '/images/banners/electricas.jpg', accesorios: '/images/banners/accesorios.jpg'
 };
+const imagenesCategoriaPredeterminadas = {
+    montana: '/uploads/categorias/1795887521366-614760651.jpg', ruta: '/uploads/categorias/1795888572153-383959843.png',
+    gravel: '/uploads/categorias/1795888580628-879164471.png', bmx: '/uploads/categorias/1795888600998-936886265.jpg',
+    urbanas: '/uploads/categorias/1795888617108-115621970.png', electricas: '/uploads/categorias/1795888624443-66205011.jpg',
+    accesorios: '/uploads/categorias/1795889593661-629183492.jpg'
+};
 const bannersInicialesInicio = [
     { titulo: 'Pedalea más allá', subtitulo: 'Descubre nuevas rutas y encuentra tu próxima bicicleta.', categoria: 'Montaña', imagenLocal: '/images/banners/carrusel-home-1.png' },
     { titulo: 'Explora nuevos caminos', subtitulo: 'Encuentra el equipo para tu siguiente aventura.', categoria: 'Montaña', imagenLocal: '/images/banners/carrusel-home-2.png' },
@@ -21,7 +27,7 @@ const bannersInicialesInicio = [
 const slug = (value = '') => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-');
 const bannerUrl = (banner, category) => banner?.url_imagen
     ? (/^https?:\/\//i.test(banner.url_imagen) ? banner.url_imagen : `${SERVER_URL}${banner.url_imagen}`)
-    : banner?.imagenLocal || bannersLocales[slug(category)] || bannersLocales.accesorios;
+    : banner?.imagenLocal || (imagenesCategoriaPredeterminadas[slug(category)] ? `${SERVER_URL}${imagenesCategoriaPredeterminadas[slug(category)]}` : bannersLocales[slug(category)] || bannersLocales.accesorios);
 
 export default function StorefrontPage({ favoritesOnly = false }) {
     const { slug: categorySlug } = useParams();

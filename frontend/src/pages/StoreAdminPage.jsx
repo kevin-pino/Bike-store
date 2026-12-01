@@ -5,6 +5,17 @@ import { crearCategoria, editarCategoria, eliminarBanner, eliminarCategoria, get
 import { API_URL } from '../config/env';
 
 const blankBanner = { tipo: 'inicio', id_categoria: '', titulo: '', subtitulo: '', orden: 0, imagen: null, eliminar_imagen: false };
+const imagenesCategoriaPredeterminadas = {
+    montana: '/uploads/categorias/1795887521366-614760651.jpg', ruta: '/uploads/categorias/1795888572153-383959843.png',
+    gravel: '/uploads/categorias/1795888580628-879164471.png', bmx: '/uploads/categorias/1795888600998-936886265.jpg',
+    urbanas: '/uploads/categorias/1795888617108-115621970.png', electricas: '/uploads/categorias/1795888624443-66205011.jpg',
+    accesorios: '/uploads/categorias/1795889593661-629183492.jpg'
+};
+const slug = (value = '') => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-');
+const urlCategoria = (category) => {
+    const url = category.url_imagen || imagenesCategoriaPredeterminadas[slug(category.nombre)];
+    return url ? (/^https?:\/\//i.test(url) ? url : `${API_URL.replace('/api', '')}${url}`) : '';
+};
 export default function StoreAdminPage() {
     const [categories, setCategories] = useState([]); const [banners, setBanners] = useState([]);
     const [banner, setBanner] = useState(blankBanner); const [editingBanner, setEditingBanner] = useState(null); const [categoryName, setCategoryName] = useState(''); const [categoryDescription, setCategoryDescription] = useState(''); const [categoryImage, setCategoryImage] = useState(null); const [categoryImagePreview, setCategoryImagePreview] = useState(''); const [removeCategoryImage, setRemoveCategoryImage] = useState(false); const [editingCategory, setEditingCategory] = useState(null);
@@ -70,8 +81,8 @@ export default function StoreAdminPage() {
                         <p className="admin-section-note">La imagen se guarda como archivo y en la base de datos solo se conserva su URL.</p>
                         <div className="actions"><button disabled={saving}><Plus size={16} />{saving ? 'Guardando…' : editingCategory ? 'Guardar categoría' : 'Agregar categoría'}</button>{editingCategory && <button type="button" className="secondary" onClick={() => { setEditingCategory(null); setCategoryName(''); setCategoryDescription(''); setCategoryImage(null); setRemoveCategoryImage(false); if (categoryImageInputRef.current) categoryImageInputRef.current.value = ''; }}><X size={16} />Cancelar</button>}</div>
                     </form>
-                    <div className="admin-categories-list"><h3>Categorías activas</h3>{categories.map((item) => <div key={item.id_categoria}>
-                        {item.url_imagen && <img className="admin-category-thumb" src={`${API_URL.replace('/api', '')}${item.url_imagen}`} alt="" />}
+                    <div className="admin-categories-list"><h3>Categorías activas</h3>{categories.map((item) => <div className="admin-category-row" key={item.id_categoria}>
+                        {urlCategoria(item) && <img className="admin-category-thumb" src={urlCategoria(item)} alt={`Imagen de ${item.nombre}`} />}
                         <span><strong>{item.nombre}</strong><small>{item.descripcion || 'Sin descripción registrada.'}</small></span>
                         <div className="admin-category-actions"><button type="button" className="secondary" onClick={() => { setEditingCategory(item.id_categoria); setCategoryName(item.nombre); setCategoryDescription(item.descripcion || ''); setCategoryImage(null); setRemoveCategoryImage(false); if (categoryImageInputRef.current) categoryImageInputRef.current.value = ''; setTimeout(() => categoryFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }}><Pencil size={15} />Editar</button><button type="button" className="secondary" onClick={() => removeCategory(item)} aria-label={`Eliminar categoría ${item.nombre}`} title="Eliminar categoría"><Trash2 size={15} />Eliminar</button></div>
                     </div>)}</div>
