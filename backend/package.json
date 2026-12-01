@@ -11,7 +11,8 @@
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/assets.test.js",
+    "seed:catalog": "node scripts/seedCatalog.js",
     "start": "node server.js",
     "dev": "nodemon server.js"
   },

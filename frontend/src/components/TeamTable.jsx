@@ -49,7 +49,7 @@ export default function ProductGrid({ productos, canManage, isCustomer, canShop,
                                 <p className="product-stock">{producto.stock > 0 ? `${producto.stock} disponibles` : 'Agotado'}</p>
                                 {!producto.activo && <span className="product-status">Inactivo</span>}
                             </div>
-                            <div className="product-buy-actions">
+                            {(canShop || canManage) && <div className={`product-buy-actions ${canManage ? 'product-manage-actions' : ''}`}>
                                 <button type="button" className="secondary product-details-button" onClick={() => setSelectedProduct(producto)}>Ver detalles</button>
                                 {canShop && producto.activo && producto.stock > 0 && (
                                     <button
@@ -62,13 +62,11 @@ export default function ProductGrid({ productos, canManage, isCustomer, canShop,
                                         {addedProductId === producto.id_producto ? 'Producto agregado' : addingProductId === producto.id_producto ? 'Agregando...' : isCustomer ? 'Agregar al carrito' : 'Iniciar sesión para comprar'}
                                     </button>
                                 )}
-                            </div>
-                            {canManage && (
-                                <div className="actions equipo-card-actions">
+                                {canManage && <>
                                     <button className="edit" onClick={() => onEdit(producto)}><Pencil size={16} />Editar</button>
                                     <button className="secondary" onClick={() => onSetActive(producto)}><Power size={16} />{producto.activo ? 'Inactivar' : 'Activar'}</button>
-                                </div>
-                            )}
+                                </>}
+                            </div>}
                         </article>
                     );
                 })}

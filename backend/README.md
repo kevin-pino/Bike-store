@@ -6,6 +6,10 @@ API didáctica de BikeStore construida con Express y MySQL. Conserva la autentic
 
 Ejecuta `../SQL/bikestore.sql` en MySQL Workbench para crear el esquema relacional actual y sus categorías iniciales. El script usa `CREATE TABLE IF NOT EXISTS` e `INSERT IGNORE`: se puede volver a ejecutar sobre esta instalación sin borrar ni reemplazar datos. Para actualizar esquemas antiguos con columnas diferentes, prepara una migración específica y una copia de seguridad antes de aplicarla.
 
+Después de crear la base de datos, ejecuta `npm run seed:catalog` para cargar 21 productos iniciales (tres por categoría) con imágenes, precios y existencias. El comando se puede ejecutar más de una vez sin duplicar los productos.
+
+Las imágenes de productos y categorías forman parte del repositorio. Para restaurar el catálogo en otro equipo, conserva esas carpetas al clonar, ejecuta `../SQL/bikestore.sql` y después `npm run seed:catalog` desde `backend`.
+
 El esquema aplica 1FN, 2FN y 3FN a los datos del catálogo: cada producto referencia una categoría y una marca por ID; las imágenes se guardan en una relación 1:N y el backend mantiene una sola imagen principal por producto dentro de una transacción. MySQL guarda únicamente la URL relativa de cada imagen de producto (`/uploads/productos/...`); los archivos se guardan en el servidor y nunca como datos binarios. Los banners administrables se guardan en `data/banners.json`, también con una URL y no con el contenido de la imagen. Conserva ese archivo al desplegar o respaldar el backend. Los cobros se separan en `pagos`, relacionados con la venta, para guardar monto, medio, estado, fecha y referencia opcional. El checkout actual registra el medio `PAGO_SIMULADO`; no se conecta ninguna pasarela. El modelo sigue como atributo del producto porque no hay una dependencia funcional independiente definida para un catálogo de modelos. El nombre y el precio unitario de cada detalle de venta son instantáneas históricas. El subtotal de línea se calcula como precio por cantidad; el total de la venta se conserva como el importe total de la compra.
 
 ## Variables de entorno

@@ -1,8 +1,7 @@
-import { createContext, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { login as loginService } from '../services/auth.service';
 import { clearSession, getToken, getUser, saveSession } from '../utils/storage';
-
-export const AuthContext = createContext(null);
+import { AuthContext } from './AuthContext';
 
 export function AuthProvider({ children }) {
     const [token, setToken] = useState(getToken());

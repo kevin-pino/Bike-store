@@ -65,7 +65,7 @@ export default function StorefrontPage({ favoritesOnly = false }) {
     useEffect(() => {
         if (!user || user.rol !== 'cliente') { setFavorites([]); return; }
         getFavoritos().then((result) => setFavorites(result.data || [])).catch(() => {});
-    }, [user?.id_usuario, location.key]);
+    }, [user, location.key]);
     useEffect(() => {
         let cancelled = false;
         const tipo = selectedCategory ? 'categoria' : 'inicio';
@@ -108,7 +108,7 @@ export default function StorefrontPage({ favoritesOnly = false }) {
     async function toggleFavorite(product) {
         if (!user) { navigate('/login'); return; }
         const saving = !favorites.includes(Number(product.id_producto));
-        try { await guardarFavorito(product.id_producto, saving); setFavorites((old) => saving ? [...old, Number(product.id_producto)] : old.filter((id) => id !== Number(product.id_producto))); }
+        try { await guardarFavorito(product.id_producto, saving); setFavorites((old) => saving ? [...old, Number(product.id_producto)] : old.filter((id) => id !== Number(product.id_producto))); window.dispatchEvent(new Event('bikestore:favorites-updated')); }
         catch (err) { setError(err.message); }
     }
     async function addToCart(product) {
@@ -129,7 +129,7 @@ export default function StorefrontPage({ favoritesOnly = false }) {
                 </>}
             </div>
             <div className="hero-shade" aria-hidden="true" />
-            <div className="hero-content" key={slide}><p className="eyebrow"><span />{isHome ? 'NUEVA COLECCIÓN' : selectedCategory.toUpperCase()}</p><h1>{currentSlide?.titulo || selectedCategory}</h1><p className="hero-copy">{currentSlide?.subtitulo || 'Encuentra tu próxima aventura con BikeStore.'}</p><Link className="hero-cta" to={isHome && categoryTarget && categoryTarget !== 'inicio' ? `/categoria/${slug(categoryTarget)}` : isHome ? '/categoria/montana' : '#productos'}>{isHome ? 'Explorar colección' : 'Ver productos'} <ArrowRight size={18} /></Link></div>
+            <div className="hero-content" key={slide}><p className="eyebrow"><span />{isHome ? 'NUEVA COLECCIÓN' : selectedCategory.toUpperCase()}</p><h1>{currentSlide?.titulo || selectedCategory}</h1><p className="hero-copy">{currentSlide?.subtitulo || 'Encuentra tu próxima aventura con BikeStore.'}</p>{isHome && <Link className="hero-cta" to={categoryTarget && categoryTarget !== 'inicio' ? `/categoria/${slug(categoryTarget)}` : '/categoria/montana'}>Explorar colección <ArrowRight size={18} /></Link>}</div>
             {heroSlides.length > 1 && <><button className="hero-arrow hero-prev" onClick={() => setSlide((slide - 1 + heroSlides.length) % heroSlides.length)} aria-label="Banner anterior"><ArrowLeft /></button><button className="hero-arrow hero-next" onClick={() => setSlide((slide + 1) % heroSlides.length)} aria-label="Siguiente banner"><ArrowRight /></button><div className="hero-dots">{heroSlides.map((item, index) => <button aria-label={`Ir al banner ${index + 1}`} className={index === slide ? 'active' : ''} onClick={() => setSlide(index)} key={item.id_banner || index} />)}</div></>}
         </section>}
 

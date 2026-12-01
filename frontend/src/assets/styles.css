@@ -893,3 +893,8 @@ button:hover { transform: translateY(-1px); }
 @media (max-width:760px) { .hero-home .hero-background-layer { background-position:78% center; } }
 @media (prefers-reduced-motion:reduce) { .hero-background-layer,.hero-content { animation:none !important; transition:none !important; transform:none !important; } }
 @media (max-width:760px) { .login-card-form .login-content { padding-top:28px; padding-bottom:28px; }.login-card-form .login-footnote { margin-top:16px; } }
+.count-link { position:relative; }
+.header-count { position:absolute; top:1px; right:-10px; display:grid; place-items:center; min-width:18px; height:18px; padding:0 4px; border:2px solid #fff; border-radius:999px; background:var(--orange); color:#fff; font-size:10px; font-weight:800; line-height:1; }
+.admin-product-grid .product-manage-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.admin-product-grid .product-manage-actions .secondary { background:#6b7280; }
+.admin-product-grid .product-manage-actions .secondary:hover { background:#4b5563; }

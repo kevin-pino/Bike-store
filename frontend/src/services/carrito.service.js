@@ -20,6 +20,7 @@ function saveItems(userId, items) {
     const key = cartKey(userId);
     if (items.length) sessionStorage.setItem(key, JSON.stringify(items));
     else sessionStorage.removeItem(key);
+    window.dispatchEvent(new CustomEvent('bikestore:cart-updated', { detail: { userId } }));
 }
 
 export function getCarrito(userId) {

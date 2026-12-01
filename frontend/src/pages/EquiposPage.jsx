@@ -131,7 +131,9 @@ export default function ProductCatalogPage() {
                     </label>
                 </div>
 
-                <ProductGrid productos={productosVisibles} canManage={isAdmin} isCustomer={isCustomer} canShop={!isAdmin} onEdit={setEditing} onSetActive={changeActive} onAddToCart={addToCart} />
+                <div className={isAdmin ? 'store-product-grid admin-product-grid' : ''}>
+                    <ProductGrid productos={productosVisibles} canManage={isAdmin} isCustomer={isCustomer} canShop={!isAdmin} onEdit={setEditing} onSetActive={changeActive} onAddToCart={addToCart} />
+                </div>
             </main>
         </>
     );

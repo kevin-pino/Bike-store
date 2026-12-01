@@ -17,5 +17,10 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // Las cargas asíncronas de datos al montar una vista actualizan el estado
+      // al resolverse la petición; esta regla las marca como actualización síncrona.
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
 ])

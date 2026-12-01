@@ -1,16 +1,5 @@
 [
   {
-    "id_banner": 1,
-    "tipo": "inicio",
-    "id_categoria": null,
-    "titulo": "Accces",
-    "subtitulo": "vive la vida",
-    "url_imagen": "/uploads/banners/1795809112748-846527096.png",
-    "orden": 0,
-    "activo": 1,
-    "created_at": "2026-11-27T19:51:52.748Z"
-  },
-  {
     "id_banner": 2,
     "tipo": "inicio",
     "id_categoria": null,
