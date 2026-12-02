@@ -6,7 +6,7 @@ API didáctica de BikeStore construida con Express y MySQL. Conserva la autentic
 
 Ejecuta `../SQL/bikestore.sql` en MySQL Workbench para crear el esquema relacional actual y sus categorías iniciales. El script usa `CREATE TABLE IF NOT EXISTS` e `INSERT IGNORE`: se puede volver a ejecutar sobre esta instalación sin borrar ni reemplazar datos. Para actualizar esquemas antiguos con columnas diferentes, prepara una migración específica y una copia de seguridad antes de aplicarla.
 
-Después de crear la base de datos, ejecuta `npm run seed:catalog` para cargar 21 productos iniciales (tres por categoría) con imágenes, precios y existencias. El comando se puede ejecutar más de una vez sin duplicar los productos.
+Después de crear la base de datos, ejecuta `../SQL/catalogo_semilla.sql` en MySQL Workbench para cargar la semilla de 21 productos (tres por categoría), con sus imágenes, precios y existencias. El archivo se puede ejecutar más de una vez sin duplicar los productos. Como alternativa para desarrollo local, puedes usar `npm run seed:catalog`.
 
 Las imágenes de productos y categorías forman parte del repositorio. Para restaurar el catálogo en otro equipo, conserva esas carpetas al clonar, ejecuta `../SQL/bikestore.sql` y después `npm run seed:catalog` desde `backend`.
 
