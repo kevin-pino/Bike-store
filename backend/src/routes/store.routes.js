@@ -24,7 +24,4 @@ router.get('/banners/admin', authenticate, authorize('admin'), controller.getBan
 router.post('/banners', authenticate, authorize('admin'), uploadBanner.single('imagen'), controller.guardarBanner);
 router.put('/banners/:id', authenticate, authorize('admin'), uploadBanner.single('imagen'), controller.guardarBanner);
 router.delete('/banners/:id', authenticate, authorize('admin'), controller.borrarBanner);
-router.get('/favoritos', authenticate, controller.getFavoritos);
-router.put('/favoritos/:id', authenticate, controller.toggleFavorito);
-router.delete('/favoritos/:id', authenticate, controller.toggleFavorito);
 module.exports = router;

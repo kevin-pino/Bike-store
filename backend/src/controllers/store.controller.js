@@ -56,7 +56,4 @@ const guardarBanner = wrap(async (req, res) => {
     res.json({ ok: true });
 });
 const borrarBanner = wrap(async (req, res) => { const url = await store.eliminarBanner(req.params.id); await borrarBannerLocal(url); res.json({ ok: true }); });
-const getFavoritos = wrap(async (req, res) => res.json({ ok: true, data: await store.getFavoritos(req.user.id_usuario) }));
-const toggleFavorito = wrap(async (req, res) => { await store.guardarFavorito(req.user.id_usuario, Number(req.params.id), req.method === 'PUT'); res.json({ ok: true }); });
-
-module.exports = { getCategorias, crearCategoria, editarCategoria, borrarCategoria, getBanners, getBannersAdmin, guardarBanner, borrarBanner, getFavoritos, toggleFavorito };
+module.exports = { getCategorias, crearCategoria, editarCategoria, borrarCategoria, getBanners, getBannersAdmin, guardarBanner, borrarBanner };

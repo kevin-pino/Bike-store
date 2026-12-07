@@ -27,5 +27,3 @@ export function guardarBanner(data, id) {
     return api(`/store/banners${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body });
 }
 export function eliminarBanner(id) { return api(`/store/banners/${id}`, { method: 'DELETE' }); }
-export function getFavoritos() { return api('/store/favoritos'); }
-export function guardarFavorito(id, guardar) { return api(`/store/favoritos/${id}`, { method: guardar ? 'PUT' : 'DELETE' }); }

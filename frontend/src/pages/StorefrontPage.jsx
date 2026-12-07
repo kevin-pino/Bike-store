@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Headphones, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ProductGrid from '../components/TeamTable';
 import { useAuth } from '../hooks/useAuth';
 import { agregarAlCarrito } from '../services/carrito.service';
 import { getProductos } from '../services/equipos.service';
-import { getBanners, getCategorias, getFavoritos, guardarFavorito } from '../services/store.service';
+import { getBanners, getCategorias } from '../services/store.service';
 import { SERVER_URL } from '../config/env';
 
 const bannersLocales = {
@@ -29,15 +29,13 @@ const bannerUrl = (banner, category) => banner?.url_imagen
     ? (/^https?:\/\//i.test(banner.url_imagen) ? banner.url_imagen : `${SERVER_URL}${banner.url_imagen}`)
     : banner?.imagenLocal || (imagenesCategoriaPredeterminadas[slug(category)] ? `${SERVER_URL}${imagenesCategoriaPredeterminadas[slug(category)]}` : bannersLocales[slug(category)] || bannersLocales.accesorios);
 
-export default function StorefrontPage({ favoritesOnly = false }) {
+export default function StorefrontPage() {
     const { slug: categorySlug } = useParams();
-    const location = useLocation();
     const navigate = useNavigate();
     const { user } = useAuth();
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]);
     const [banners, setBanners] = useState([]);
-    const [favorites, setFavorites] = useState([]);
     const [search, setSearch] = useState('');
     const [brand, setBrand] = useState('');
     const [accessoryType, setAccessoryType] = useState('');
@@ -52,7 +50,7 @@ export default function StorefrontPage({ favoritesOnly = false }) {
 
     const category = categories.find((item) => slug(item.nombre) === categorySlug);
     const selectedCategory = category?.nombre || '';
-    const isHome = !categorySlug && !favoritesOnly;
+    const isHome = !categorySlug;
     const isAccessories = slug(selectedCategory) === 'accesorios';
 
     const load = useCallback(async () => {
@@ -63,16 +61,12 @@ export default function StorefrontPage({ favoritesOnly = false }) {
     }, []);
     useEffect(() => { load(); }, [load]);
     useEffect(() => {
-        if (!user || user.rol !== 'cliente') { setFavorites([]); return; }
-        getFavoritos().then((result) => setFavorites(result.data || [])).catch(() => {});
-    }, [user, location.key]);
-    useEffect(() => {
         let cancelled = false;
         const tipo = selectedCategory ? 'categoria' : 'inicio';
         getBanners(tipo, selectedCategory ? category?.id_categoria : undefined).then((result) => { if (!cancelled) setBanners(result.data || []); }).catch(() => { if (!cancelled) setBanners([]); });
         return () => { cancelled = true; };
     }, [selectedCategory, category?.id_categoria]);
-    useEffect(() => { setSlide(0); setBrand(''); setAccessoryType(''); setMinPrice(''); setMaxPrice(''); setAvailable(false); setSort(''); }, [categorySlug, favoritesOnly]);
+    useEffect(() => { setSlide(0); setBrand(''); setAccessoryType(''); setMinPrice(''); setMaxPrice(''); setAvailable(false); setSort(''); }, [categorySlug]);
 
     const heroSlides = useMemo(() => {
         if (!isHome && banners.length) return [banners[0]];
@@ -98,19 +92,12 @@ export default function StorefrontPage({ favoritesOnly = false }) {
     const brands = [...new Set(products.filter((p) => !selectedCategory || p.categoria === selectedCategory).map((p) => p.marca).filter(Boolean))].sort();
     const accessoryTypes = [...new Set(products.filter((p) => p.categoria === 'Accesorios').map((p) => p.tipo_accesorio).filter(Boolean))].sort();
     const filtered = products.filter((product) => {
-        if (favoritesOnly && !favorites.includes(Number(product.id_producto))) return false;
         if (selectedCategory && product.categoria !== selectedCategory) return false;
         const term = search.trim().toLowerCase();
         const matchesText = !term || `${product.nombre} ${product.marca || ''} ${product.modelo || ''} ${product.categoria || ''}`.toLowerCase().includes(term);
         return matchesText && (!brand || product.marca === brand) && (!accessoryType || product.tipo_accesorio === accessoryType) && (!minPrice || Number(product.precio) >= Number(minPrice)) && (!maxPrice || Number(product.precio) <= Number(maxPrice)) && (!available || Number(product.stock) > 0);
     }).sort((a, b) => sort === 'asc' ? Number(a.precio) - Number(b.precio) : sort === 'desc' ? Number(b.precio) - Number(a.precio) : 0);
 
-    async function toggleFavorite(product) {
-        if (!user) { navigate('/login'); return; }
-        const saving = !favorites.includes(Number(product.id_producto));
-        try { await guardarFavorito(product.id_producto, saving); setFavorites((old) => saving ? [...old, Number(product.id_producto)] : old.filter((id) => id !== Number(product.id_producto))); window.dispatchEvent(new Event('bikestore:favorites-updated')); }
-        catch (err) { setError(err.message); }
-    }
     async function addToCart(product) {
         if (!user || user.rol !== 'cliente') { navigate('/login'); return false; }
         try { agregarAlCarrito(user.id_usuario, product, 1); return true; } catch (err) { setError(err.message); return false; }
@@ -121,7 +108,7 @@ export default function StorefrontPage({ favoritesOnly = false }) {
 
     return <div className="storefront">
         <Navbar search={search} onSearch={setSearch} />
-        {!favoritesOnly && <section className={`hero-banner ${isHome ? 'hero-home' : 'hero-category'}`}>
+        <section className={`hero-banner ${isHome ? 'hero-home' : 'hero-category'}`}>
             <div className="hero-background" aria-hidden="true">
                 {visualTransition.from === visualTransition.to ? <div className="hero-background-layer hero-background-layer--single" style={{ backgroundImage: `url("${bannerUrl(heroSlides[visualTransition.to] || currentSlide, categoryTarget)}")` }} /> : <>
                     <div className={`hero-background-layer hero-background-layer--outgoing ${visualTransition.active ? 'is-active' : ''}`} style={{ backgroundImage: `url("${bannerUrl(heroSlides[visualTransition.from] || currentSlide, categoryTarget)}")` }} />
@@ -131,7 +118,7 @@ export default function StorefrontPage({ favoritesOnly = false }) {
             <div className="hero-shade" aria-hidden="true" />
             <div className="hero-content" key={slide}><p className="eyebrow"><span />{isHome ? 'NUEVA COLECCIÓN' : selectedCategory.toUpperCase()}</p><h1>{currentSlide?.titulo || selectedCategory}</h1><p className="hero-copy">{currentSlide?.subtitulo || 'Encuentra tu próxima aventura con BikeStore.'}</p>{isHome && <Link className="hero-cta" to={categoryTarget && categoryTarget !== 'inicio' ? `/categoria/${slug(categoryTarget)}` : '/categoria/montana'}>Explorar colección <ArrowRight size={18} /></Link>}</div>
             {heroSlides.length > 1 && <><button className="hero-arrow hero-prev" onClick={() => setSlide((slide - 1 + heroSlides.length) % heroSlides.length)} aria-label="Banner anterior"><ArrowLeft /></button><button className="hero-arrow hero-next" onClick={() => setSlide((slide + 1) % heroSlides.length)} aria-label="Siguiente banner"><ArrowRight /></button><div className="hero-dots">{heroSlides.map((item, index) => <button aria-label={`Ir al banner ${index + 1}`} className={index === slide ? 'active' : ''} onClick={() => setSlide(index)} key={item.id_banner || index} />)}</div></>}
-        </section>}
+        </section>
 
         {isHome && <>
             <section className="home-categories page-shell"><div className="section-heading"><div><p className="eyebrow eyebrow-dark">ENCUENTRA TU CAMINO</p><h2>Nuestras categorías</h2></div><Link to="/categoria/montana">Ver bicicletas <ArrowRight size={17} /></Link></div><div className="category-cards">{cards.map((item) => <Link to={`/categoria/${slug(item.nombre)}`} className="category-card" key={item.id_categoria}><div className="category-card-image"><img src={bannerUrl(item, item.nombre)} alt="" loading="lazy" /></div><span>{item.nombre}</span><small>Explorar <ArrowRight size={15} /></small></Link>)}</div></section>
@@ -140,12 +127,12 @@ export default function StorefrontPage({ favoritesOnly = false }) {
 
         {!isHome && <main className="catalog-layout page-shell" id="productos">
             <aside className="filter-panel"><h2><span>☷</span> Filtros</h2>{isAccessories && <label>Tipo de accesorio<select value={accessoryType} onChange={(e) => setAccessoryType(e.target.value)}><option value="">Todos los tipos</option>{accessoryTypes.map((value) => <option key={value}>{value}</option>)}{!accessoryTypes.length && ['Cascos', 'Guantes', 'Pedales', 'Herramientas', 'Porta caramañola', 'Infladores', 'Otros'].map((value) => <option key={value}>{value}</option>)}</select></label>}<label>Marca<select value={brand} onChange={(e) => setBrand(e.target.value)}><option value="">Todas las marcas</option>{brands.map((value) => <option key={value}>{value}</option>)}</select></label><label>Precio mínimo<input inputMode="numeric" placeholder="$ 0" value={minPrice} onChange={(e) => setMinPrice(e.target.value.replace(/\D/g, ''))} /></label><label>Precio máximo<input inputMode="numeric" placeholder="$ Sin límite" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))} /></label><label className="filter-check"><input type="checkbox" checked={available} onChange={(e) => setAvailable(e.target.checked)} />Solo disponibles</label><button className="filter-reset" onClick={() => { setBrand(''); setAccessoryType(''); setMinPrice(''); setMaxPrice(''); setAvailable(false); setSearch(''); }}>Limpiar filtros</button></aside>
-            <section className="product-results"><div className="results-heading"><div><p className="eyebrow eyebrow-dark">BIKESTORE / {selectedCategory.toUpperCase()}</p><h2>{favoritesOnly ? 'Mis favoritos' : selectedCategory}</h2><p>{filtered.length} productos disponibles</p></div><label>Ordenar por<select value={sort} onChange={(e) => setSort(e.target.value)}><option value="">Más relevantes</option><option value="asc">Menor precio</option><option value="desc">Mayor precio</option></select></label></div>
+            <section className="product-results"><div className="results-heading"><div><p className="eyebrow eyebrow-dark">BIKESTORE / {selectedCategory.toUpperCase()}</p><h2>{selectedCategory}</h2><p>{filtered.length} productos disponibles</p></div><label>Ordenar por<select value={sort} onChange={(e) => setSort(e.target.value)}><option value="">Más relevantes</option><option value="asc">Menor precio</option><option value="desc">Mayor precio</option></select></label></div>
                 {error && <p className="error">{error}</p>}
-                <div className="store-product-grid"><ProductGrid productos={filtered} canManage={false} isCustomer={user?.rol === 'cliente'} canShop onAddToCart={addToCart} favoritos={favorites} onToggleFavorite={toggleFavorite} /></div>
+                <div className="store-product-grid"><ProductGrid productos={filtered} canManage={false} isCustomer={user?.rol === 'cliente'} canShop onAddToCart={addToCart} /></div>
             </section>
         </main>}
-        {isHome && <section className="featured-products page-shell"><div className="section-heading"><div><p className="eyebrow eyebrow-dark">SELECCIÓN BIKESTORE</p><h2>Productos destacados</h2></div><Link to="/categoria/montana">Ver catálogo <ArrowRight size={17} /></Link></div>{error && <p className="error">{error}</p>}<div className="store-product-grid"><ProductGrid productos={products.slice(0, 4)} canManage={false} isCustomer={user?.rol === 'cliente'} canShop onAddToCart={addToCart} favoritos={favorites} onToggleFavorite={toggleFavorite} /></div></section>}
+        {isHome && <section className="featured-products page-shell"><div className="section-heading"><div><p className="eyebrow eyebrow-dark">SELECCIÓN BIKESTORE</p><h2>Productos destacados</h2></div><Link to="/categoria/montana">Ver catálogo <ArrowRight size={17} /></Link></div>{error && <p className="error">{error}</p>}<div className="store-product-grid"><ProductGrid productos={products.slice(0, 4)} canManage={false} isCustomer={user?.rol === 'cliente'} canShop onAddToCart={addToCart} /></div></section>}
         <footer className="store-footer"><div className="footer-main"><div className="footer-brand"><Link to="/" className="store-logo">Bike<span>Store</span></Link><p>Pasión por el ciclismo.</p><div className="footer-social">Instagram&nbsp;&nbsp; Facebook&nbsp;&nbsp; YouTube</div></div><div><h3>Tienda</h3>{categories.slice(0, 6).map((item) => <Link key={item.id_categoria} to={`/categoria/${slug(item.nombre)}`}>{item.nombre}</Link>)}</div><div><h3>Información</h3><a href="#productos">Términos y condiciones</a><a href="#productos">Política de privacidad</a><a href="#productos">Preguntas frecuentes</a></div><div><h3>Suscríbete</h3><p>Recibe novedades y promociones.</p><form className="subscribe-form" onSubmit={(e) => e.preventDefault()}><input type="email" placeholder="Tu correo electrónico" aria-label="Correo electrónico" /><button aria-label="Suscribirme"><ArrowRight /></button></form></div></div><div className="footer-bottom">© 2026 BikeStore. Todos los derechos reservados.</div></footer>
     </div>;
 }

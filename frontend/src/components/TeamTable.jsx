@@ -1,9 +1,9 @@
-import { Bike, Check, Pencil, Package, Power, ShoppingCart, Heart } from 'lucide-react';
+import { Bike, Check, Pencil, Package, Power, ShoppingCart } from 'lucide-react';
 import { formatoPrecio, urlImagen } from '../utils/format';
 import ProductDetailsModal from './ProductDetailsModal';
 import { useEffect, useRef, useState } from 'react';
 
-export default function ProductGrid({ productos, canManage, isCustomer, canShop, onEdit, onSetActive, onAddToCart, favoritos = [], onToggleFavorite }) {
+export default function ProductGrid({ productos, canManage, isCustomer, canShop, onEdit, onSetActive, onAddToCart }) {
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [addingProductId, setAddingProductId] = useState(null);
     const [addedProductId, setAddedProductId] = useState(null);
@@ -36,7 +36,6 @@ export default function ProductGrid({ productos, canManage, isCustomer, canShop,
                     const imagen = urlImagen(producto.imagen);
                     return (
                         <article className={`equipo-card ${producto.activo ? '' : 'product-inactive'}`} key={producto.id_producto}>
-                            {canShop && <button type="button" className={`favorite-toggle ${favoritos.includes(Number(producto.id_producto)) ? 'selected' : ''}`} onClick={() => onToggleFavorite?.(producto)} aria-label={favoritos.includes(Number(producto.id_producto)) ? 'Quitar de favoritos' : 'Agregar a favoritos'}><Heart size={19} fill={favoritos.includes(Number(producto.id_producto)) ? 'currentColor' : 'none'} /></button>}
                             <button type="button" className="equipo-card-image product-image-button" onClick={() => setSelectedProduct(producto)} aria-label={`Ver detalles de ${producto.nombre}`}>
                                 {imagen ? <img src={imagen} alt={producto.nombre} /> : <Bike size={34} />}
                             </button>

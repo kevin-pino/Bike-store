@@ -73,18 +73,6 @@ CREATE TABLE IF NOT EXISTS producto_imagenes (
         REFERENCES productos(id_producto) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS favoritos (
-    id_usuario INT NOT NULL,
-    id_producto INT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id_usuario, id_producto),
-    INDEX idx_favoritos_producto (id_producto),
-    CONSTRAINT fk_favoritos_usuario FOREIGN KEY (id_usuario)
-        REFERENCES usuarios(id_usuario) ON DELETE CASCADE,
-    CONSTRAINT fk_favoritos_producto FOREIGN KEY (id_producto)
-        REFERENCES productos(id_producto) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
 CREATE TABLE IF NOT EXISTS ventas (
     id_venta INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     numero_venta VARCHAR(40) NOT NULL UNIQUE,

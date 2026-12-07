@@ -23,7 +23,6 @@ export default function App() {
                     <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
                     <Route path="/" element={<StorefrontPage />} />
                     <Route path="/categoria/:slug" element={<StorefrontPage />} />
-                    <Route path="/favoritos" element={<StorefrontPage favoritesOnly />} />
                     <Route path="/catalogo" element={<ProductCatalogPage />} />
                     <Route element={<ProtectedRoute roles={['admin']} />}><Route path="/admin/dashboard" element={<AdminDashboardPage />} /><Route path="/admin/usuarios" element={<UsersPage />} /><Route path="/admin/diseno" element={<StoreAdminPage />} /></Route>
                     <Route element={<ProtectedRoute roles={['cliente']} />}>

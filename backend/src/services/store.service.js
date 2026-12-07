@@ -101,19 +101,4 @@ async function eliminarBanner(id) {
     return banner.url_imagen;
 }
 
-async function getFavoritos(idUsuario) {
-    const [rows] = await pool.execute('SELECT p.id_producto FROM favoritos f JOIN productos p ON p.id_producto = f.id_producto WHERE f.id_usuario = ? AND p.activo = 1', [idUsuario]);
-    return rows.map((row) => Number(row.id_producto));
-}
-
-async function guardarFavorito(idUsuario, idProducto, guardar) {
-    if (guardar) {
-        const [products] = await pool.execute('SELECT id_producto FROM productos WHERE id_producto = ? AND activo = 1', [idProducto]);
-        if (!products.length) throw new AppError('Producto no disponible', 404);
-        await pool.execute('INSERT IGNORE INTO favoritos (id_usuario, id_producto) VALUES (?, ?)', [idUsuario, idProducto]);
-    } else {
-        await pool.execute('DELETE FROM favoritos WHERE id_usuario = ? AND id_producto = ?', [idUsuario, idProducto]);
-    }
-}
-
-module.exports = { getCategorias, guardarCategoria, eliminarCategoria, listarBanners, listarBannersAdmin, guardarBanner, eliminarBanner, getFavoritos, guardarFavorito };
+module.exports = { getCategorias, guardarCategoria, eliminarCategoria, listarBanners, listarBannersAdmin, guardarBanner, eliminarBanner };
